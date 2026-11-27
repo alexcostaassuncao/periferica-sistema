@@ -2,7 +2,8 @@ import {database} from '../db/raw';
 import {readSession,sha256,type SessionPayload} from './session';
 import {AREA_KEYS,DEV_PROFILES} from './access';
 
-export type SessionUser={id:string;name:string;email:string;access:string;admin:boolean;areas:string[];squads:string[]};
+// mustChange: entrou com senha provisória e precisa criar a própria senha antes de usar o sistema.
+export type SessionUser={id:string;name:string;email:string;access:string;admin:boolean;areas:string[];squads:string[];mustChange?:boolean};
 
 // O administrador principal vem das variáveis ADMIN_EMAIL e ADMIN_PASSWORD (configuradas na Vercel).
 // Assim sempre existe um acesso, mesmo com o banco vazio.
@@ -39,12 +40,12 @@ export async function userFromSession(session:SessionPayload|null):Promise<Sessi
     if(!admin||session.uid!=='admin'||session.pv!==await envAdminVersion())return null;
     return {id:'admin',name:admin.name,email:admin.email,access:'Administrador',admin:true,areas:AREA_KEYS,squads:[]};
   }
-  const row:any=await database().prepare('SELECT id,name,email,access,password_hash,areas,squads,active FROM users WHERE id=?').bind(session.uid).first();
+  const row:any=await database().prepare('SELECT id,name,email,access,password_hash,areas,squads,active,must_change_password FROM users WHERE id=?').bind(session.uid).first();
   if(!row||!row.password_hash||!row.active||session.pv!==await passwordVersion(row.password_hash))return null;
   const admin=row.access==='Administrador';
   let areas:string[]=[];try{areas=JSON.parse(row.areas||'[]');}catch{}
   return {id:row.id,name:row.name,email:row.email||'',access:row.access,admin,areas:admin||row.access==='Desenvolvedor'?AREA_KEYS:areas,
-    squads:String(row.squads||'').split(/[,\s]+/).filter(x=>/^C\d$/.test(x))};
+    squads:String(row.squads||'').split(/[,\s]+/).filter(x=>/^C\d$/.test(x)),mustChange:!!row.must_change_password};
 }
 
 export async function userFromToken(token:string|undefined){return userFromSession(await readSession(token));}

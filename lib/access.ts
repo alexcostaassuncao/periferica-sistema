@@ -19,6 +19,8 @@ export const PROFILES:Record<string,string[]>={
   'Consultora':['clientes','onboarding','gestao','revisao','publicacoes','agenda'],
   'Copy':['copy','agenda'],
   'Design':['design','agenda'],
+  // Videomaker trabalha na etapa de vídeo da esteira (mesmas permissões do Design).
+  'Videomaker':['design','agenda'],
   'Tráfego':['trafego','publicacoes','agenda'],
   'Projetos':['projetos','onboarding','clientes','agenda'],
   'Financeiro':['financeiro','contratos','clientes','agenda'],
@@ -27,17 +29,19 @@ export const PROFILES:Record<string,string[]>={
 // Páginas que qualquer usuário logado pode abrir.
 const OPEN_PAGES=new Set(['/','/inicio.html','/variavel.html']);
 // Qual área libera cada página.
-const PAGE_AREA:Record<string,string>={
+// Gestão e Tráfego têm a esteira de produção: quem faz Copy, Design ou Revisão trabalha nelas (cada um na sua etapa).
+const PRODUCAO=['copy','design','revisao'];
+const PAGE_AREA:Record<string,string|string[]>={
   '/comercial.html':'comercial','/contratos.html':'contratos','/clientes.html':'clientes','/onboarding.html':'onboarding',
-  '/gestao.html':'gestao','/revisao.html':'revisao','/copy.html':'copy','/design.html':'design','/publicacoes.html':'publicacoes',
-  '/trafego.html':'trafego','/projetos.html':'projetos','/financeiro.html':'financeiro','/equipe.html':'equipe',
+  '/gestao.html':['gestao',...PRODUCAO],'/revisao.html':['gestao',...PRODUCAO],'/copy.html':['gestao',...PRODUCAO],'/design.html':['gestao',...PRODUCAO],
+  '/publicacoes.html':'publicacoes','/trafego.html':['trafego',...PRODUCAO],'/projetos.html':'projetos','/financeiro.html':'financeiro','/equipe.html':'equipe',
   '/agenda.html':'agenda','/configuracoes.html':'configuracoes','/portal.html':'configuracoes',
 };
 
 export function pageAllowed(path:string,areas:string[],admin:boolean){
   if(admin||OPEN_PAGES.has(path)||!path.endsWith('.html')&&path!=='/')return true;
   const area=PAGE_AREA[path];
-  return area?areas.includes(area):true;
+  return !area||(Array.isArray(area)?area:[area]).some(a=>areas.includes(a));
 }
 
 export function cleanAreas(v:unknown){

@@ -26,7 +26,7 @@
   .frame.feed{aspect-ratio:4/5}.frame.stories,.frame.reels{aspect-ratio:9/16;max-height:480px}
   .frame img,.frame video{width:100%;height:100%;object-fit:contain}
   .tag{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:3px 10px;margin-right:6px;background:#ffffff14}
-  .tag.aguardando{background:#ff580b26;color:#ff8b57}.tag.aprovada{background:#1fd59a26;color:#4be3b0}.tag.ajustes{background:#f43f5e26;color:#ff8da1}
+  .tag.aguardando{background:#ff580b26;color:#ff8b57}.tag.aprovada{background:#1fd59a26;color:#4be3b0}.tag.ajustes,.tag.reprovada{background:#f43f5e26;color:#ff8da1}
   .cap{background:#0b0b0c;border:1px solid #ffffff14;border-radius:10px;padding:12px 14px;white-space:pre-wrap;line-height:1.55;font-size:14px}
   label{display:block;font-size:12px;font-weight:700;color:#9a9a9a;margin:14px 0 6px;text-transform:uppercase;letter-spacing:.1em}
   textarea{width:100%;min-height:70px;background:#000;border:1px solid #ffffff22;border-radius:8px;color:#fff;font:inherit;padding:10px}
@@ -48,7 +48,7 @@ const t=new URLSearchParams(location.search).get('t')||'';
 const app=document.getElementById('app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const FMT={feed:'Post (feed)',stories:'Stories',reels:'Reels'},CAT={social:'Post',campanha:'Campanha',video_organico:'Vídeo',video_campanha:'Vídeo de campanha'};
-const ST={aguardando:'Aguardando sua aprovação',aprovada:'Aprovado',ajustes:'Alteração solicitada'};
+const ST={aguardando:'Aguardando sua aprovação',aprovada:'Aprovado',ajustes:'Alteração solicitada',reprovada:'Reprovado'};
 const fdt=d=>d?d.split('-').reverse().join('/'):'a definir';
 let D=null,filtro='aguardando';
 async function load(){
@@ -67,14 +67,15 @@ function draw(){
         <h3 style="margin:10px 0 2px">${esc(i.title)}</h3><p class="muted" style="margin:0">Publicação prevista: <b style="color:#fff">${fdt(i.publish_date)}</b></p>
         ${i.art_text?`<label>Texto da arte</label><div class="cap">${esc(i.art_text)}</div>`:''}
         ${i.caption?`<label>Legenda</label><div class="cap">${esc(i.caption)}</div>`:''}
-        ${i.status==='aguardando'?`<label>Comentário (obrigatório para pedir alteração)</label><textarea data-c="${i.id}" placeholder="Escreva aqui se quiser mudar algo"></textarea>
-          <div class="btns"><button class="ok" data-ap="${i.id}">Aprovar</button><button class="adj" data-aj="${i.id}">Pedir alteração</button></div><p class="err" data-err="${i.id}"></p>`
-          :`<p class="muted" style="margin-top:14px">${i.status==='aprovada'?'Aprovado. Obrigado!':'Recebemos seu pedido de alteração. A equipe já está ajustando.'}</p>`}
+        ${i.status==='aguardando'?`<label>Comentário (obrigatório para pedir alteração ou reprovar)</label><textarea data-c="${i.id}" placeholder="Escreva aqui se quiser mudar algo"></textarea>
+          <div class="btns"><button class="ok" data-ap="${i.id}">Aprovar</button><button class="adj" data-aj="${i.id}">Pedir alteração</button><button class="adj" data-rp="${i.id}" style="color:#ff8da1">Reprovar</button></div><p class="err" data-err="${i.id}"></p>`
+          :`<p class="muted" style="margin-top:14px">${i.status==='aprovada'?'Aprovado. Obrigado!':'Recebemos sua resposta. A equipe já está ajustando.'}</p>`}
       </div></div>`).join('')||`<div class="done"><b>${filtro==='aguardando'?'Nada aguardando sua aprovação agora.':'Nenhum conteúdo aqui.'}</b><p class="muted">Quando a equipe liberar novos conteúdos, eles aparecem nesta página.</p></div>`}`;
   app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filtro=b.dataset.f;draw();});
   const go=async(id,decision)=>{
     const c=app.querySelector(`[data-c="${id}"]`).value,err=app.querySelector(`[data-err="${id}"]`);
     if(decision==='ajustes'&&c.trim().length<3){err.textContent='Conte o que você gostaria de alterar.';return;}
+    if(decision==='reprovar'&&c.trim().length<5){err.textContent='Para reprovar, conte o motivo e o que precisa mudar.';return;}
     app.querySelectorAll(`#i-${id} button`).forEach(b=>b.disabled=true);
     const r=await fetch('/api/ciclos/grade',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t,task_id:id,decision,comment:c})});const d=await r.json().catch(()=>({}));
     if(!r.ok){err.textContent=d.error||'Não foi possível enviar.';app.querySelectorAll(`#i-${id} button`).forEach(b=>b.disabled=false);return;}
@@ -82,6 +83,7 @@ function draw(){
   };
   app.querySelectorAll('[data-ap]').forEach(b=>b.onclick=()=>go(b.dataset.ap,'aprovar'));
   app.querySelectorAll('[data-aj]').forEach(b=>b.onclick=()=>go(b.dataset.aj,'ajustes'));
+  app.querySelectorAll('[data-rp]').forEach(b=>b.onclick=()=>go(b.dataset.rp,'reprovar'));
 }
 load();
 </script>

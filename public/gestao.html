@@ -12,6 +12,7 @@
 <script src="js/tarefa.js"></script>
 <script src="js/reuniao.js"></script>
 <script src="js/entregas.js"></script>
+<script src="js/esteira.js"></script>
 <style>
   .day-box{width:52px;height:52px;border-radius:10px;background:var(--panel-3);display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none}
   .day-box b{font-size:20px;line-height:1}.day-box small{font-size:10.5px;color:var(--muted);margin-top:2px;text-transform:uppercase}
@@ -27,8 +28,8 @@
 <script>
 const id=new URLSearchParams(location.search).get('id');
 const esc=PF.esc;
-const content=PF.shell(id?{title:'Gestão',crumbs:[['Gestão','gestao.html'],['…']],search:false}:
-  {title:'Gestão',subtitle:'Clientes da carteira, plano contratado, reuniões e tarefas.',crumbs:[['Operação'],['Gestão']],search:'Buscar cliente...'});
+let content=PF.shell(id?{title:'Gestão',crumbs:[['Gestão','gestao.html'],['…']],search:false}:
+  {title:'Gestão',subtitle:'Social media: esteira de produção (briefing → copy → design → aprovações) e carteira do mês.',crumbs:[['Operação'],['Gestão']],search:false});
 const fdt=d=>d?d.split('-').reverse().join('/'):'—';
 const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 
@@ -63,14 +64,14 @@ async function lista(){
     const late=t=>t.stage!=='aprovada'&&t.due_date&&t.due_date<hojeISO();
     const comAtraso=list.filter(c=>c.atrasadas>0).length;
     const taskRow=(t,comp)=>`<tr><td><a class="who" href="gestao.html?id=${t.client_id}">${PF.chip(t.client_name||'')}<div><b>${esc(t.title)}</b><small>${esc(t.client_name||'')}${comp?' · competência '+ymLabel(t.comp):''}</small></div></a></td>
-      <td>${PF.taskStage(t.stage)}${t.client_status==='ajustes'&&t.stage!=='aprovada'?'<div class="tiny" style="color:var(--pink)">cliente pediu ajustes</div>':''}</td><td class="small">${esc(t.assignee_name||'—')}</td><td class="small">${CAT[t.category]||t.category}</td>
+      <td>${PF.taskStage(t.stage)}${['ajustes','reprovada'].includes(t.client_status)&&t.stage!=='aprovada'?`<div class="tiny" style="color:var(--pink)">${t.client_status==='reprovada'?'cliente reprovou':'cliente pediu ajustes'}</div>`:''}</td><td class="small">${esc(t.assignee_name||'—')}</td><td class="small">${CAT[t.category]||t.category}</td>
       <td class="small" style="color:${late(t)?'var(--pink)':'inherit'}">${fdt(t.due_date)}</td><td class="right"><button class="btn btn-ghost btn-sm" data-open="${t.id}">Ver tarefa</button></td></tr>`;
     const taskTable=(arr,comp)=>arr.length?`<div class="table-wrap"><table class="tbl"><thead><tr><th>Entrega</th><th>Etapa</th><th>Com</th><th>Categoria</th><th>Prazo</th><th></th></tr></thead><tbody>${arr.map(t=>taskRow(t,comp)).join('')}</tbody></table></div>`
       :'<div class="empty"><i data-lucide="circle-check"></i><div>Nada por aqui com esses filtros.</div></div>';
-    const grupos=[['producao','Em produção',t=>['gestao','copy','video','design'].includes(t.stage)],['revisao','Aguardando revisão',t=>t.stage==='revisao'],['cliente','Aguardando aprovação do cliente',t=>t.stage==='cliente'],
+    const grupos=[['producao','Em produção',t=>['gestao','copy','rev_copy','video','design'].includes(t.stage)],['revisao','Aguardando aprovação interna',t=>t.stage==='revisao'],['cliente','Aguardando aprovação do cliente',t=>t.stage==='cliente'],
       ['atrasadas','Entregas atrasadas',late],['aprovadas','Aprovados',t=>t.stage==='aprovada'],['publicadas','Publicados',t=>!!t.publicada]];
     const panes={
-      clientes:()=>list.length?`<div class="table-wrap"><table class="tbl"><thead><tr><th>Cliente</th><th>Carteira</th><th>Consultora</th><th>Ciclo</th><th style="min-width:150px">Progresso</th><th>Pendentes</th><th>Atrasadas</th><th>Revisão</th><th>Cliente</th><th>Meses anteriores</th><th></th></tr></thead><tbody>
+      clientes:()=>list.length?`<div class="table-wrap"><table class="tbl"><thead><tr><th>Cliente</th><th>Carteira</th><th>Consultora</th><th>Ciclo</th><th style="min-width:150px">Progresso</th><th>Pendentes</th><th>Atrasadas</th><th>Aprov. interna</th><th>Cliente</th><th>Meses anteriores</th><th></th></tr></thead><tbody>
         ${list.map(c=>`<tr><td><a class="who" href="gestao.html?id=${c.id}">${PF.chip(c.name)}<div><b>${esc(c.name)}</b><small>${esc(c.plano||c.services||c.segment||'—')}${c.phase==='onboarding'?' · em onboarding':''}</small></div></a></td>
           <td>${c.squad?PF.badge(c.squad,'orange'):`<a href="clientes.html?id=${c.id}" title="Definir carteira na ficha do cliente">${PF.badge('Sem carteira','yellow')}</a>`}</td>
           <td class="small">${c.consultora?esc(c.consultora):`<a class="link tiny" href="clientes.html?id=${c.id}">definir</a>`}</td>
@@ -101,7 +102,7 @@ async function lista(){
       ${PF.kpi({icon:'list-todo',color:'blue',value:String(soma('abertas')),label:'Atividades pendentes'})}
       ${PF.kpi({icon:'alarm-clock',color:'pink',value:String(comAtraso),label:'Clientes com entregas atrasadas'})}
     </section>
-    <div class="row wrap mb" style="gap:8px">${[['Aguardando revisão',soma('revisao'),'yellow'],['Aguardando o cliente',soma('cliente'),'orange'],['Aprovados',soma('aprovadas'),'green'],['Publicados',soma('publicadas'),'blue'],['Pendências anteriores',soma('pend_ant'),'pink']].map(([l,n,c])=>PF.badge(`${l}: ${n}`,c)).join('')}</div>
+    <div class="row wrap mb" style="gap:8px">${[['Aguardando aprovação interna',soma('revisao'),'yellow'],['Aguardando o cliente',soma('cliente'),'orange'],['Aprovados',soma('aprovadas'),'green'],['Publicados',soma('publicadas'),'blue'],['Pendências anteriores',soma('pend_ant'),'pink']].map(([l,n,c])=>PF.badge(`${l}: ${n}`,c)).join('')}</div>
     <div class="card">
       <div class="tabs">${[['clientes','Clientes',list.length],['responsaveis','Por responsável',tasks.filter(t=>t.stage!=='aprovada').length],['status','Por status',tasks.length],['pendencias','Pendências anteriores',pend.length]].map(([k,l,n])=>`<button data-v="${k}" class="${view===k?'on':''}">${l}<span class="count">${n}</span></button>`).join('')}</div>
       <div class="filters">
@@ -109,6 +110,7 @@ async function lista(){
         ${PF.select('fCons','Consultora',[['','Consultora: todas'],...consultoras])}
         ${PF.select('fResp','Responsável',[['','Responsável: todos'],...resps])}
         ${PF.select('fStage','Status',[['','Status: todos'],...STAGES])}
+        <input class="input" id="gQ" placeholder="Buscar cliente" value="${esc(f.q)}" style="max-width:200px">
         <a class="link" href="#" id="clear">Limpar filtros</a>
       </div>
       ${panes[view]()}
@@ -124,10 +126,26 @@ async function lista(){
     content.querySelectorAll('[data-situ]').forEach(b=>b.onclick=()=>{f.situ=b.dataset.situ;draw();});
     content.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;sessionStorage.setItem('pf-gestao-view',view);draw();});
     content.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>PF.Tarefa.open(b.dataset.open,{onChange:load}));
-    content.querySelector('#clear').onclick=e=>{e.preventDefault();f={squad:'',consultora:'',situ:'todos',resp:'',stage:'',q:''};document.getElementById('globalSearch').value='';draw();};
+    const gq=content.querySelector('#gQ');gq.oninput=()=>{f.q=gq.value.toLowerCase();clearTimeout(gq._t);gq._t=setTimeout(()=>{draw();const n=content.querySelector('#gQ');n.focus();n.setSelectionRange(n.value.length,n.value.length);},250);};
+    content.querySelector('#clear').onclick=e=>{e.preventDefault();f={squad:'',consultora:'',situ:'todos',resp:'',stage:'',q:''};draw();};
   };
-  document.getElementById('globalSearch').oninput=e=>{f.q=e.target.value.toLowerCase();draw();};
   load();
+}
+
+// ---------- INÍCIO DA GESTÃO: Esteira de produção | Carteira do mês ----------
+async function inicio(){
+  const root=content;
+  const u=PF.user&&PF.user.id?PF.user:await new Promise(r=>document.addEventListener('pf:me',e=>r(e.detail),{once:true}));
+  const gestor=u.admin||(u.areas||[]).includes('gestao');
+  let view=gestor?(sessionStorage.getItem('pf-gestao-inicio')||'esteira'):'esteira';
+  function show(){
+    root.innerHTML=`${gestor?`<div class="toggle mb">${[['esteira','Esteira de produção','square-kanban'],['carteira','Carteira do mês','calendar-range']].map(([k,l,i])=>`<button data-iv="${k}" class="${view===k?'on':''}"><i data-lucide="${i}" style="width:15px"></i> ${l}</button>`).join('')}</div>`:''}<div id="gView"></div>`;
+    PF.icons();
+    root.querySelectorAll('[data-iv]').forEach(b=>b.onclick=()=>{view=b.dataset.iv;sessionStorage.setItem('pf-gestao-inicio',view);show();});
+    content=root.querySelector('#gView');
+    if(view==='carteira')lista();else PF.Esteira.board(content,{line:'gestao'});
+  }
+  show();
 }
 
 // ---------- CLIENTE ----------
@@ -305,7 +323,7 @@ async function cliente(){
       <div class="filters">${PF.select('fs','Etapa',[['','Etapa: todas'],...STAGES])}<a class="link" href="#" id="clr">Limpar</a><span class="muted small" style="margin-left:auto">${list.length} de ${T.length}</span></div>
       ${list.length?`<div class="table-wrap"><table class="tbl"><thead><tr><th>Tarefa</th><th>Etapa</th><th>Com</th><th>Categoria</th><th>Formato</th><th>Prazo</th><th></th></tr></thead><tbody>
       ${list.map(t=>`<tr><td><div class="who">${t.last_url?(t.last_kind==='video'?'<span class="tthumb" style="display:grid;place-items:center"><i data-lucide="film"></i></span>':`<img class="tthumb" src="${esc(t.last_url)}" alt="">`):'<span class="tthumb" style="display:grid;place-items:center"><i data-lucide="file"></i></span>'}<div><b>${esc(t.title)}</b><small>${t.versions} versão(ões) · ${t.comments} comentário(s)</small></div></div></td>
-        <td>${PF.taskStage(t.stage)}${t.client_status==='ajustes'?'<div class="tiny" style="color:var(--pink)">cliente pediu ajustes</div>':''}</td><td class="small">${esc(t.assignee_name||'—')}</td><td>${CAT[t.category]}</td><td>${FMT[t.format]}</td>
+        <td>${PF.taskStage(t.stage)}${['ajustes','reprovada'].includes(t.client_status)&&t.stage!=='aprovada'?`<div class="tiny" style="color:var(--pink)">${t.client_status==='reprovada'?'cliente reprovou':'cliente pediu ajustes'}</div>`:''}</td><td class="small">${esc(t.assignee_name||'—')}</td><td>${CAT[t.category]}</td><td>${FMT[t.format]}</td>
         <td class="small" style="color:${t.due_date&&t.due_date<new Date().toISOString().slice(0,10)&&t.stage!=='aprovada'?'var(--pink)':'inherit'}">${fdt(t.due_date)}</td>
         <td class="right"><button class="btn btn-ghost btn-sm" data-open="${t.id}">Ver tarefa</button></td></tr>`).join('')}</tbody></table></div>`
       :'<div class="empty"><i data-lucide="list-todo"></i><div>Nenhuma tarefa com esses filtros.</div></div>'}</div>`;
@@ -350,7 +368,7 @@ async function cliente(){
   }
   load();
 }
-id?cliente():lista();
+id?cliente():inicio();
 </script>
 </body>
 </html>

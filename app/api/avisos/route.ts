@@ -12,8 +12,10 @@ export async function GET(req:Request){
   const db=database(),hoje=new Date().toISOString().slice(0,10),now=Date.now();
   const has=(a:string)=>u.admin||u.areas.includes(a);
   const out:Aviso[]=[];
-  const page=(stage:string)=>({copy:'copy.html',video:'design.html',design:'design.html',revisao:'revisao.html',cliente:'revisao.html'} as any)[stage]||'gestao.html';
-  const tasksOn=['gestao','copy','design','revisao'].some(has);
+  // As tarefas abrem na esteira (Gestão); quem é só do Tráfego abre na esteira do Tráfego.
+  const esteira=['gestao','copy','design','revisao'].some(has)?'gestao.html':'trafego.html';
+  const page=(_stage?:string)=>esteira;
+  const tasksOn=['gestao','trafego','copy','design','revisao'].some(has);
 
   if(tasksOn){
     const vis=visibilitySql(u);
@@ -23,15 +25,15 @@ export async function GET(req:Request){
     for(const t of late)out.push({level:'alerta',icon:'alarm-clock',title:`Atrasada: ${t.title}`,body:`${t.client} · prazo era ${t.due_date.split('-').reverse().join('/')}`,href:`${page(t.stage)}?tarefa=${t.id}`});
     // Voltaram para mim com ajuste
     const adj=(await db.prepare(`SELECT t.id,t.title,t.stage,c.name AS client,(SELECT reason FROM task_history h WHERE h.task_id=t.id AND h.action='ajuste' ORDER BY created_at DESC LIMIT 1) AS reason
-      FROM tasks t JOIN clients c ON c.id=t.client_id WHERE t.assignee_id=? AND t.stage IN ('copy','video','design')
+      FROM tasks t JOIN clients c ON c.id=t.client_id WHERE t.assignee_id=? AND t.stage IN ('copy','rev_copy','video','design')
       AND (SELECT action FROM task_history h WHERE h.task_id=t.id ORDER BY created_at DESC LIMIT 1)='ajuste' AND ${vis.sql} LIMIT 20`).bind(u.id,...vis.args).all()).results as any[];
     for(const t of adj)out.push({level:'alerta',icon:'rotate-ccw',title:`Ajuste pedido: ${t.title}`,body:`${t.client} · ${String(t.reason||'').slice(0,90)}`,href:`${page(t.stage)}?tarefa=${t.id}`});
-    // Cliente pediu ajustes (Revisão)
-    if(has('revisao')){
-      const ca=(await db.prepare(`SELECT t.id,t.title,t.client_feedback,c.name AS client FROM tasks t JOIN clients c ON c.id=t.client_id WHERE t.stage='revisao' AND t.client_status='ajustes' AND ${vis.sql} LIMIT 20`).bind(...vis.args).all()).results as any[];
-      for(const t of ca)out.push({level:'alerta',icon:'message-square-warning',title:`Cliente pediu ajustes: ${t.title}`,body:`${t.client} · ${String(t.client_feedback||'').slice(0,90)}`,href:`revisao.html?tarefa=${t.id}`});
+    // Cliente pediu ajustes ou reprovou (aprovação interna)
+    if(has('revisao')||has('gestao')||has('trafego')){
+      const ca=(await db.prepare(`SELECT t.id,t.title,t.client_feedback,c.name AS client FROM tasks t JOIN clients c ON c.id=t.client_id WHERE t.stage='revisao' AND t.client_status IN ('ajustes','reprovada') AND ${vis.sql} LIMIT 20`).bind(...vis.args).all()).results as any[];
+      for(const t of ca)out.push({level:'alerta',icon:'message-square-warning',title:`Cliente pediu ajuste: ${t.title}`,body:`${t.client} · ${String(t.client_feedback||'').slice(0,90)}`,href:`${esteira}?tarefa=${t.id}`});
       const wait=(await db.prepare(`SELECT t.id,t.title,c.name AS client FROM tasks t JOIN clients c ON c.id=t.client_id WHERE t.stage='cliente' AND t.updated_at<? AND ${vis.sql} LIMIT 20`).bind(now-3*86400000,...vis.args).all()).results as any[];
-      for(const t of wait)out.push({level:'alerta',icon:'hourglass',title:`Cliente sem responder há 3+ dias: ${t.title}`,body:t.client,href:`revisao.html?tarefa=${t.id}`});
+      for(const t of wait)out.push({level:'alerta',icon:'hourglass',title:`Cliente sem responder há 3+ dias: ${t.title}`,body:t.client,href:`${esteira}?tarefa=${t.id}`});
     }
     // @menções nos últimos 7 dias
     const men=(await db.prepare(`SELECT m.task_id,m.author_name,m.body,t.title,t.stage FROM task_comments m JOIN tasks t ON t.id=m.task_id WHERE m.mentions LIKE ? AND m.created_at>? ORDER BY m.created_at DESC LIMIT 15`)

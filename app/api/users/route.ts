@@ -54,8 +54,9 @@ export async function POST(req:Request){
   const db=database();
   if(await db.prepare('SELECT id FROM users WHERE email=?').bind(email).first()||envAdmin()?.email===email)return json({error:'Já existe um usuário com este email.'},409);
   const id=crypto.randomUUID();
-  await db.prepare('INSERT INTO users (id,name,email,role,access,password_hash,areas,squads,active,created_at) VALUES (?,?,?,?,?,?,?,?,1,?)')
-    .bind(id,name,email,String(p.role||'').slice(0,80),access,password?await hashPassword(password):null,JSON.stringify(cleanAreas(p.areas)),String(p.squads||'').slice(0,40),new Date().toISOString()).run();
+  // Senha criada pelo administrador é provisória: a pessoa troca no primeiro acesso.
+  await db.prepare('INSERT INTO users (id,name,email,role,access,password_hash,areas,squads,active,created_at,must_change_password) VALUES (?,?,?,?,?,?,?,?,1,?,?)')
+    .bind(id,name,email,String(p.role||'').slice(0,80),access,password?await hashPassword(password):null,JSON.stringify(cleanAreas(p.areas)),String(p.squads||'').slice(0,40),new Date().toISOString(),password?1:0).run();
   let invited=false;
   if(p.invite)invited=await invite(id,name,email);
   return json({id,invited,inviteFailed:!!p.invite&&!invited});
@@ -90,7 +91,7 @@ export async function PATCH(req:Request){
   }
   if(typeof p.password==='string'&&p.password){
     if(p.password.length<8||p.password.length>128)return json({error:'A senha precisa ter pelo menos 8 caracteres.'},400);
-    sets.push('password_hash=?');args.push(await hashPassword(p.password));
+    sets.push('password_hash=?','must_change_password=?');args.push(await hashPassword(p.password),user.id===me.id?0:1);
   }
   if(!sets.length)return json({error:'Nada para alterar.'},400);
   await db.prepare(`UPDATE users SET ${sets.join(',')} WHERE id=?`).bind(...args,user.id).run();

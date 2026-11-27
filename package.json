@@ -10,6 +10,7 @@
     "dev": "node --env-file-if-exists=.env.local scripts/db-migrate.mjs && next dev",
     "build": "node scripts/db-migrate.mjs && next build",
     "start": "next start",
+    "equipe:criar": "node --env-file-if-exists=.env.local scripts/criar-equipe.mjs",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/db-migrate.mjs",
     "typecheck": "tsc --noEmit",
     "ekyte:import": "node --env-file-if-exists=.env.local scripts/db-migrate.mjs && node --env-file-if-exists=.env.local scripts/import-ekyte.mjs"

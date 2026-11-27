@@ -35,7 +35,11 @@ const PHASE={
   'aprovacao trafego':['aprovada','aprovada'],'publicacao campanha':['aprovada','aprovada'],'publicacao organica':['aprovada','aprovada'],
   'monitoramento':['aprovada','aprovada'],'concluido':['aprovada','aprovada'],'ativacao concluida':['aprovada','aprovada'],
 };
-function category(type){
+// Site, e-commerce, catálogo, landing page e branding são da área de Projetos (material gráfico continua na Gestão).
+const PROJECT=/(^|[^a-z])(site|sites|website|e-?commerce|loja virtual|landing|catalogo|portal|identidade visual|rebranding)([^a-z]|$)/;
+function category(type,title=''){
+  const tt=norm(title);
+  if(PROJECT.test(tt)&&!/material grafico/.test(tt))return 'projeto';
   const n=norm(type);
   if(/video/.test(n))return /campanha/.test(n)?'video_campanha':'video_organico';
   if(/campanha|trafego|ads|oferta|impulsionar/.test(n))return 'campanha';
@@ -105,7 +109,7 @@ for(const t of tasks){
   if(!map)stat.semEtapa[phase]=(stat.semEtapa[phase]||0)+1;
   const [stage,clientStatus]=map||['gestao'];
   stat.etapas[stage]=(stat.etapas[stage]||0)+1;
-  const type=t.ctcTaskType?.name||'',cat=category(type);
+  const type=t.ctcTaskType?.name||'',cat=category(type,t.title||t.name||'');
   const exec=t.executor?.email?users[t.executor.email.toLowerCase()]||'':'';
   if(t.executor?.email&&!exec)stat.semUsuario.add(t.executor.email.toLowerCase());
   const desc=[

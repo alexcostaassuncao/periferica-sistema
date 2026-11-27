@@ -4,8 +4,9 @@ import {logEvent} from '../../../db/clientes';
 import {mailReady,sendMail} from '../../../lib/mail';
 import {sha256} from '../../../lib/session';
 import {siteOrigin} from '../../../db/social';
-import {CATEGORIES,CHANNELS,FORMATS,STAGE_LABEL,STAGE_ROLE,canSeeTasks,cleanUrl,logTask,taskCan,visibilitySql,type U} from '../../../db/tarefas';
+import {CATEGORIES,CHANNELS,FORMATS,LINE_CATEGORIES,STAGE_LABEL,STAGE_ROLE,canCreateTasks,canSeeTasks,cleanUrl,lineOf,logTask,taskCan,visibilitySql,type U} from '../../../db/tarefas';
 import {taskApproved} from '../../../db/ciclos';
+import {clientProfiles} from '../../../db/aprovacao';
 const isDate=(v:any)=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v);
 
 const json=(d:any,s=200)=>Response.json(d,{status:s,headers:{'Cache-Control':'no-store'}});
@@ -46,10 +47,13 @@ export async function GET(req:Request){
       db.prepare('SELECT t.role,t.user_id,u.name FROM client_team t LEFT JOIN users u ON u.id=t.user_id WHERE t.client_id=?').bind(t.client_id).all(),
       t.meeting_id?db.prepare('SELECT id,title,date FROM meetings WHERE id=?').bind(t.meeting_id).first():null,
     ]);
+    const pubs=(await db.prepare('SELECT id,format,due_at,created_by,created_at FROM publications WHERE task_id=? ORDER BY created_at DESC').bind(id).all()).results as any[];
+    const targets=pubs.length?(await db.prepare(`SELECT publication_id,network,status,permalink,error FROM publication_targets WHERE publication_id IN (${pubs.map(()=>'?').join(',')})`).bind(...pubs.map(p=>p.id)).all()).results as any[]:[];
     const {share_hash,...task}=t;
     return json({task:{...task,shared:!!share_hash,responsible_name:await personName(t.responsible_id),assignee_name:await personName(t.assignee_id)},
       refs:refs.results,versions:versions.results,comments:(comments.results as any[]).map(c=>({...c,mentions:JSON.parse(c.mentions||'[]')})),
-      history:history.results,team:team.results,meeting,can:taskCan(u!,t),stageLabel:STAGE_LABEL});
+      history:history.results,team:team.results,meeting,can:taskCan(u!,t),stageLabel:STAGE_LABEL,
+      profiles:await clientProfiles(t.client_id),publications:pubs.map(p=>({...p,targets:targets.filter(x=>x.publication_id===p.id)}))});
   }
   // Lista com filtros combináveis
   const where:string[]=[],args:any[]=[];
@@ -59,6 +63,11 @@ export async function GET(req:Request){
   if(q.get('client')){where.push('t.client_id=?');args.push(q.get('client'));}
   if(q.get('squad')){where.push('c.squad=?');args.push(q.get('squad'));}
   if(q.get('category')){where.push('t.category=?');args.push(q.get('category'));}
+  // Linha de serviço: gestao (social media) ou trafego (campanha)
+  const line=LINE_CATEGORIES[q.get('line')||''];
+  if(line){where.push(`t.category IN (${line.map(()=>'?').join(',')})`);args.push(...line);}
+  // Esteira: aprovadas só dos últimos 30 dias (o histórico completo fica na ficha do cliente)
+  if(q.get('recent')){where.push("(t.stage<>'aprovada' OR t.updated_at>?)");args.push(Date.now()-30*86400000);}
   if(q.get('person')){where.push('(t.assignee_id=? OR t.responsible_id=?)');args.push(q.get('person'),q.get('person'));}
   if(q.get('mine')){where.push('(t.assignee_id=? OR t.responsible_id=?)');args.push(u!.id,u!.id);}
   const hoje=new Date().toISOString().slice(0,10);
@@ -67,13 +76,16 @@ export async function GET(req:Request){
   if(due==='hoje'){where.push('t.due_date=?');args.push(hoje);}
   if(due==='semana'){const fim=new Date(Date.now()+7*86400000).toISOString().slice(0,10);where.push('t.due_date>=? AND t.due_date<=?');args.push(hoje,fim);}
   if(q.get('q')){where.push('(t.title LIKE ? OR c.name LIKE ?)');args.push('%'+q.get('q')+'%','%'+q.get('q')+'%');}
-  const rows=(await db.prepare(`SELECT t.id,t.client_id,t.title,t.stage,t.category,t.format,t.channels,t.due_date,t.publish_date,t.plan_month,t.client_status,t.assignee_id,t.responsible_id,t.updated_at,t.meeting_id,
+  const rows=(await db.prepare(`SELECT t.id,t.client_id,t.title,t.stage,t.category,t.format,t.channels,t.due_date,t.publish_date,t.plan_month,t.client_status,t.client_feedback,t.assignee_id,t.responsible_id,t.updated_at,t.meeting_id,
       c.name AS client_name,c.squad,
       (SELECT url FROM task_versions v WHERE v.task_id=t.id ORDER BY version DESC LIMIT 1) AS last_url,
       (SELECT kind FROM task_versions v WHERE v.task_id=t.id ORDER BY version DESC LIMIT 1) AS last_kind,
       (SELECT COUNT(*) FROM task_versions v WHERE v.task_id=t.id) AS versions,
       (SELECT COUNT(*) FROM task_comments m WHERE m.task_id=t.id) AS comments,
-      (SELECT reason FROM task_history h WHERE h.task_id=t.id AND h.action='ajuste' ORDER BY created_at DESC LIMIT 1) AS last_adjust
+      (SELECT reason FROM task_history h WHERE h.task_id=t.id AND h.action='ajuste' ORDER BY created_at DESC LIMIT 1) AS last_adjust,
+      (SELECT CASE WHEN SUM(pt.status IN ('failed','unconfirmed'))>0 THEN 'failed' WHEN SUM(pt.status IN ('queued','processing','publishing'))>0 THEN 'scheduled' WHEN SUM(pt.status='published')>0 THEN 'published' END
+        FROM publications p JOIN publication_targets pt ON pt.publication_id=p.id WHERE p.task_id=t.id AND pt.status<>'cancelled') AS pub_status,
+      (SELECT MAX(p.due_at) FROM publications p JOIN publication_targets pt ON pt.publication_id=p.id WHERE p.task_id=t.id AND pt.status<>'cancelled') AS pub_due
     FROM tasks t JOIN clients c ON c.id=t.client_id WHERE ${where.join(' AND ')} ORDER BY CASE WHEN t.due_date='' THEN 1 ELSE 0 END, t.due_date, t.updated_at DESC LIMIT 500`).bind(...args).all()).results as any[];
   const names=Object.fromEntries(((await db.prepare('SELECT id,name FROM users').all()).results as any[]).map(p=>[p.id,p.name]));
   names.admin='Administrador';
@@ -83,17 +95,19 @@ export async function GET(req:Request){
 // Criar tarefa (Gestão)
 export async function POST(req:Request){
   const u=currentUser(req) as U|null;
-  if(!u||!(u.admin||u.areas.includes('gestao'))||!sameOrigin(req))return denied('Só a Gestão cria tarefas.');
+  if(!u||!canCreateTasks(u)||!sameOrigin(req))return denied('Só a Gestão ou o Tráfego criam tarefas.');
   const p:any=await req.json().catch(()=>({}));
   const db=database();
   const client:any=await db.prepare('SELECT id,name FROM clients WHERE id=?').bind(p.client_id).first();
   if(!client)return json({error:'Escolha o cliente.'},400);
   const title=s(p.title,160);if(title.length<3)return json({error:'Dê um título à tarefa.'},400);
+  const category=CATEGORIES.includes(p.category)?p.category:(p.line==='trafego'?'campanha':'social');
+  if(!u.admin&&!u.areas.includes('gestao')&&lineOf(category)!=='trafego')return denied('O Tráfego cria só tarefas de campanha.');
   if(p.meeting_id&&!await db.prepare('SELECT id FROM meetings WHERE id=? AND client_id=?').bind(p.meeting_id,client.id).first())return json({error:'Reunião inválida para este cliente.'},400);
   const id=crypto.randomUUID(),now=Date.now();
   await db.prepare(`INSERT INTO tasks (id,client_id,meeting_id,title,description,strategy,responsible_id,assignee_id,due_date,category,format,channels,stage,created_by,created_at,updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'gestao',?,?,?)`).bind(id,client.id,p.meeting_id||null,title,s(p.description,6000),s(p.strategy,6000),s(p.responsible_id,60)||u.id,s(p.responsible_id,60)||u.id,
-    /^\d{4}-\d{2}-\d{2}$/.test(p.due_date||'')?p.due_date:'',CATEGORIES.includes(p.category)?p.category:'social',FORMATS.includes(p.format)?p.format:'feed',CHANNELS.includes(p.channels)?p.channels:'ambos',u.id,now,now).run();
+    /^\d{4}-\d{2}-\d{2}$/.test(p.due_date||'')?p.due_date:'',category,FORMATS.includes(p.format)?p.format:'feed',CHANNELS.includes(p.channels)?p.channels:'ambos',u.id,now,now).run();
   await logTask(id,u,'criada',{to:'gestao'});
   await logEvent(client.id,'sistema',`Tarefa criada: ${title}`,'',u);
   return json({id});
@@ -144,14 +158,17 @@ export async function PATCH(req:Request){
         if(!can.sendCopy)return denied('Só a Gestão envia para o Copy.');
         const faltam=[!t.title&&'título',!(t.description||t.strategy)&&'descrição ou direcionamento',!t.due_date&&'prazo'].filter(Boolean);
         if(faltam.length)return json({error:'Preencha e salve: '+faltam.join(', ')+'.'},400);
-      }else if(to==='video'){
-        if(!can.sendVideo)return denied('Só o Copy envia para o Videomaker.');
-      }else if(to==='design'){
-        if(!can.sendDesign)return denied('Só o Copy ou o Videomaker enviam para o Design.');
-        const faltam=t.stage==='copy'?[!t.art_text&&'texto da arte',!t.caption&&t.format!=='stories'&&'legenda'].filter(Boolean):[];
+      }else if(to==='rev_copy'){
+        if(!can.sendRevCopy)return denied('Só o Copy envia para a revisão da copy.');
+        const video=String(t.category).startsWith('video');
+        const faltam=video?[!t.script&&'roteiro'].filter(Boolean):[!t.art_text&&'texto da arte',!t.caption&&t.format!=='stories'&&'legenda'].filter(Boolean);
         if(faltam.length)return json({error:'Preencha e salve: '+faltam.join(' e ')+'.'},400);
+      }else if(to==='video'){
+        if(!can.sendVideo)return denied('Só a revisão da copy envia para o Videomaker.');
+      }else if(to==='design'){
+        if(!can.sendDesign)return denied('Só a revisão da copy ou o Videomaker enviam para o Design.');
       }else if(to==='revisao'){
-        if(!can.sendReview)return denied('Só o Design ou o Videomaker enviam para a Revisão.');
+        if(!can.sendReview)return denied('Só o Design ou o Videomaker enviam para a aprovação interna.');
         if(!await db.prepare('SELECT id FROM task_versions WHERE task_id=?').bind(t.id).first())return json({error:'Anexe a arte ou o vídeo antes de enviar para a Revisão.'},400);
       }else return json({error:'Etapa inválida.'},400);
       const assignee=s(p.assignee_id,60)||await defaultAssignee(t.client_id,to);
@@ -160,8 +177,9 @@ export async function PATCH(req:Request){
     }
     // Revisão devolve para Copy ou Design, com motivo obrigatório.
     case 'adjust':{
-      if(!can.adjust)return denied('Só a Revisão pode pedir ajustes.');
+      if(!can.adjust)return denied('Só quem revisa pode pedir ajustes.');
       const reason=s(p.reason,2000);if(reason.length<5)return json({error:'Explique o que precisa ser ajustado.'},400);
+      if(t.stage==='rev_copy'&&p.target!=='copy')return json({error:'Na revisão da copy, o ajuste volta para o Copy.'},400);
       if(!['copy','video','design'].includes(p.target))return json({error:'Escolha se o ajuste é no Copy, no Videomaker ou no Design.'},400);
       await move(p.target,'ajuste',s(p.assignee_id,60)||await defaultAssignee(t.client_id,p.target),reason);
       return json({ok:true});
@@ -194,9 +212,20 @@ export async function PATCH(req:Request){
         await taskApproved(t.id);
       }else{
         const fb=s(p.feedback,2000);if(fb.length<3)return json({error:'Escreva o que o cliente pediu.'},400);
-        await db.prepare("UPDATE tasks SET stage='revisao',client_status='ajustes',client_feedback=?,updated_at=? WHERE id=?").bind(fb,now,t.id).run();
-        await logTask(t.id,u,'cliente_ajustes',{from:'cliente',to:'revisao',reason:fb});
+        const st=p.result==='reprovada'?'reprovada':'ajustes';
+        await db.prepare("UPDATE tasks SET stage='revisao',client_status=?,client_feedback=?,updated_at=? WHERE id=?").bind(st,fb,now,t.id).run();
+        await logTask(t.id,u,st==='reprovada'?'cliente_reprovou':'cliente_ajustes',{from:'cliente',to:'revisao',reason:fb});
       }
+      return json({ok:true});
+    }
+    case 'approve_manual':{
+      if(!can.approveManual)return denied('Só o gestor ou a revisão aprovam manualmente.');
+      if(!await db.prepare('SELECT id FROM task_versions WHERE task_id=?').bind(t.id).first())return json({error:'Anexe a arte ou o vídeo antes de aprovar.'},400);
+      const note=s(p.reason,2000);
+      const r=await db.prepare("UPDATE tasks SET stage='aprovada',client_status='aprovada',updated_at=? WHERE id=? AND stage IN ('revisao','cliente')").bind(now,t.id).run();
+      if(!r.meta.changes)return json({error:'A tarefa mudou de etapa. Atualize a página.'},409);
+      await logTask(t.id,u,'aprovada',{from:t.stage,to:'aprovada',reason:'Aprovada manualmente (sem o link do cliente)'+(note?': '+note:'')});
+      await taskApproved(t.id);
       return json({ok:true});
     }
     // Liberar na grade do mês: o cliente vê e aprova pela grade (Gestão → Ciclo do mês), sem link individual.
@@ -213,7 +242,7 @@ export async function PATCH(req:Request){
       const body=s(p.body,3000);if(!body)return json({error:'Escreva o comentário.'},400);
       // @menções: só pessoas que têm acesso a alguma etapa das tarefas
       const people=(await db.prepare('SELECT id,name,access,areas FROM users WHERE active=1').all()).results as any[];
-      const mentions=people.filter(pp=>(pp.access==='Administrador'||/"(gestao|copy|design|revisao)"/.test(pp.areas))&&body.toLowerCase().includes('@'+String(pp.name).toLowerCase())).map(pp=>pp.id);
+      const mentions=people.filter(pp=>(pp.access==='Administrador'||/"(gestao|trafego|copy|design|revisao)"/.test(pp.areas))&&body.toLowerCase().includes('@'+String(pp.name).toLowerCase())).map(pp=>pp.id);
       await db.prepare('INSERT INTO task_comments (id,task_id,author_id,author_name,body,mentions,created_at) VALUES (?,?,?,?,?,?,?)').bind(crypto.randomUUID(),t.id,u!.id,u!.name,body,JSON.stringify(mentions),now).run();
       await db.prepare('UPDATE tasks SET updated_at=? WHERE id=?').bind(now,t.id).run();
       return json({ok:true,mentions:mentions.length});

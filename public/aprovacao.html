@@ -5,61 +5,248 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<title>Aprovação • Periférica</title>
+<title>Aprovação de conteúdos • Periférica</title>
 <link rel="icon" href="favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  *{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:"Inter",system-ui,sans-serif;background:#0b0b0c;color:#f1f1f1}
-  header{padding:18px 20px;border-bottom:1px solid #ffffff12;display:flex;align-items:center;gap:12px}
-  header img{height:26px}
-  main{max-width:980px;margin:0 auto;padding:24px 20px 60px}
-  h1{font-size:22px;margin:0 0 4px}.muted{color:#9a9a9a;font-size:14px}
-  .msg{background:#ff580b14;border:1px solid #ff580b55;border-radius:12px;padding:14px 16px;margin:18px 0;white-space:pre-wrap;line-height:1.5}
-  .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
-  .frame{border-radius:14px;overflow:hidden;background:#000;border:1px solid #ffffff1a;display:grid;place-items:center}
-  .frame.feed{aspect-ratio:4/5}.frame.stories,.frame.reels{aspect-ratio:9/16;max-height:640px}
-  .frame img,.frame video{width:100%;height:100%;object-fit:contain}
-  .cap{background:#151516;border:1px solid #ffffff14;border-radius:12px;padding:14px 16px;white-space:pre-wrap;line-height:1.55;font-size:14px}
-  label{display:block;font-size:12px;font-weight:700;color:#9a9a9a;margin:16px 0 6px;text-transform:uppercase;letter-spacing:.1em}
-  textarea{width:100%;min-height:90px;background:#000;border:1px solid #ffffff22;border-radius:8px;color:#fff;font:inherit;padding:10px}
-  .btns{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
-  button{font:inherit;border:0;border-radius:8px;padding:13px 18px;font-weight:800;cursor:pointer}
-  .ok{background:#ff580b;color:#fff}.adj{background:#222;color:#fff;border:1px solid #ffffff2a}
-  button:disabled{opacity:.5}
-  .done{text-align:center;padding:40px 10px}.done b{font-size:20px;display:block;margin-bottom:6px;color:#ff580b}
-  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Inter",system-ui,sans-serif;color:#f3f4f6;
+    background:radial-gradient(1200px 600px at 50% -200px,#ff580b22,transparent 70%),#0b0b0c}
+  button{font:inherit;cursor:pointer}
+  .top{display:flex;justify-content:center;padding:26px 16px 6px}
+  .top img{height:42px}
+  .wrap{max-width:1080px;margin:0 auto;padding:14px 16px 48px}
+  .intro{text-align:center;margin:6px auto 18px;max-width:640px}
+  .intro h1{font-size:22px;margin:0 0 4px}.intro p{margin:0;color:#a1a1aa;font-size:14.5px;line-height:1.5}
+  .card{background:#141416;border:1px solid #ffffff14;border-radius:20px;box-shadow:0 30px 80px #0008;overflow:hidden}
+  .msg{margin:0 0 16px;background:#ff580b12;border:1px solid #ff580b40;border-radius:14px;padding:12px 16px;font-size:14px;line-height:1.5;white-space:pre-wrap}
+  .msg b{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#ff8b57;margin-bottom:4px}
+  /* navegação entre os conteúdos */
+  .nav{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid #ffffff12;flex-wrap:wrap}
+  .nav .count{font-weight:700;font-size:14px;margin-right:auto}
+  .dots{display:flex;gap:6px;flex-wrap:wrap}
+  .dot{width:34px;height:34px;border-radius:9px;border:2px solid #ffffff1f;background:#1f1f22 center/cover;position:relative;padding:0}
+  .dot.on{border-color:#ff580b}
+  .dot i{position:absolute;right:-4px;bottom:-4px;width:14px;height:14px;border-radius:50%;border:2px solid #141416}
+  .s-aguardando{background:#f59e0b}.s-aprovada{background:#22c55e}.s-ajustes,.s-reprovada,.s-producao{background:#f43f5e}
+  .arrow{width:34px;height:34px;border-radius:9px;border:1px solid #ffffff22;background:#1b1b1e;color:#fff;display:grid;place-items:center}
+  .arrow:disabled{opacity:.35;cursor:default}
+  /* conteúdo: prévia à esquerda, texto e resposta à direita */
+  .item{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:28px;padding:24px}
+  .left{display:flex;flex-direction:column;align-items:center;gap:12px}
+  .nets{display:inline-flex;background:#1f1f22;border:1px solid #ffffff1a;border-radius:99px;padding:3px}
+  .nets button{border:0;background:none;color:#a1a1aa;border-radius:99px;padding:7px 14px;font-size:13px;font-weight:600}
+  .nets button.on{background:#fff;color:#111}
+  .right h2{font-size:21px;margin:0 0 8px;line-height:1.25}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+  .tag{font-size:12px;font-weight:600;border-radius:99px;padding:4px 10px;background:#ffffff12;color:#d4d4d8}
+  .tag.st-aguardando{background:#f59e0b22;color:#fbbf24}.tag.st-aprovada{background:#22c55e22;color:#4ade80}
+  .tag.st-ajustes,.tag.st-reprovada,.tag.st-producao{background:#f43f5e22;color:#fb7185}
+  .lbl{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#a1a1aa;margin:16px 0 6px}
+  .box{background:#0e0e10;border:1px solid #ffffff14;border-radius:12px;padding:12px 14px;white-space:pre-wrap;line-height:1.55;font-size:14px;max-height:260px;overflow:auto}
+  /* resposta */
+  .decide{margin-top:22px;border-top:1px solid #ffffff12;padding-top:18px}
+  .choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .ch{border:1.5px solid #ffffff1f;background:#1a1a1d;color:#e4e4e7;border-radius:12px;padding:12px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:700;font-size:14px}
+  .ch svg{width:22px;height:22px}
+  .ch:hover{border-color:#ffffff40}
+  .ch.on.aprovar{border-color:#22c55e;background:#22c55e1a;color:#4ade80}
+  .ch.on.ajustes{border-color:#f59e0b;background:#f59e0b1a;color:#fbbf24}
+  .ch.on.reprovar{border-color:#f43f5e;background:#f43f5e1a;color:#fb7185}
+  textarea{width:100%;min-height:96px;margin-top:6px;background:#0e0e10;border:1px solid #ffffff22;border-radius:12px;color:#fff;font:inherit;font-size:14px;padding:12px;resize:vertical}
+  textarea:focus{outline:2px solid #ff580b66;border-color:#ff580b}
+  .send{width:100%;margin-top:14px;border:0;border-radius:12px;padding:15px;background:#ff580b;color:#fff;font-weight:800;font-size:15px}
+  .send:disabled{opacity:.4;cursor:default}
+  .err{color:#fb7185;font-size:13.5px;min-height:18px;margin-top:8px}
+  .answered{margin-top:22px;border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.5}
+  .answered.ok{background:#22c55e14;border:1px solid #22c55e44}.answered.no{background:#f43f5e12;border:1px solid #f43f5e44}
+  .answered b{display:block;margin-bottom:2px}
+  .done{text-align:center;padding:40px 22px}
+  .done .big{width:64px;height:64px;border-radius:50%;background:#22c55e22;color:#4ade80;display:grid;place-items:center;margin:0 auto 14px}
+  .done h2{margin:0 0 6px}.done p{color:#a1a1aa;margin:0 0 18px}
+  .sumlist{max-width:520px;margin:0 auto;text-align:left}
+  .sumlist div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #ffffff12;font-size:14px}
+  .linkbtn{border:0;background:none;color:#ff8b57;font-weight:700;padding:0}
+  .dot .pl{position:absolute;inset:0;display:grid;place-items:center;color:#fff}.dot .pl svg{width:14px;height:14px}
+  .hint{color:#71717a;font-size:12px;text-align:center}
+  /* Sempre lado a lado (prévia à esquerda, informações à direita). A prévia acompanha a rolagem para não sumir. */
+  .left{position:sticky;top:12px;align-self:start}
+  @media(max-width:860px){
+    .item{grid-template-columns:minmax(0,44%) minmax(0,1fr);gap:14px;padding:14px}
+    .nav .count{width:100%;margin:0}.nav .dots{flex:1;justify-content:center}
+    .right h2{font-size:16px}.tag{font-size:11px;padding:3px 8px}.lbl{margin:12px 0 5px;font-size:10px}
+    .box{font-size:12.5px;padding:9px 10px;max-height:220px}
+    .pv-phone{font-size:11.5px;border-radius:12px}.pv-head{padding:7px 8px;gap:7px}.pv-head .pv-who b{font-size:11.5px}
+    .pv-av{width:26px;height:26px;font-size:10px}.pv-actions{gap:9px;padding:7px 8px 2px}.pv-actions svg{width:18px;height:18px}.pv-cap{padding:3px 8px 10px}
+    .nets button{padding:5px 9px;font-size:11.5px}.pv-tall{border-radius:12px}.pv-tall .pv-top{font-size:11px;padding:8px}.pv-tall .pv-bot{font-size:11px;right:34px}
+    .pv-tall .pv-side{right:6px;gap:12px}.pv-tall .pv-side svg{width:20px;height:20px}.pv-play{width:48px;height:48px}.pv-play svg{width:22px;height:22px}
+    .pv-fbtext{padding:0 8px 8px}.pv-bar{font-size:11px;margin:0 8px}.pv-bar svg{width:14px;height:14px}
+    .decide{margin-top:16px;padding-top:14px}.send{padding:13px;font-size:14px}textarea{min-height:80px;font-size:13.5px}
+  }
+  @media(max-width:600px){
+    .wrap{padding:10px 10px 40px}.top{padding:18px 10px 4px}.top img{height:34px}
+    .intro{margin:4px auto 12px}.intro h1{font-size:17px}.intro p{font-size:12.5px}
+    .msg{font-size:12.5px;padding:10px 12px}.nav{padding:10px 12px}
+    .item{padding:10px;gap:10px}.left{top:8px}.hint{font-size:10.5px}
+    .choices{grid-template-columns:1fr;gap:6px}.ch{flex-direction:row;justify-content:center;padding:10px;font-size:13px}.ch svg{width:18px;height:18px}
+  }
+  /* Computador e tablet: tudo cabe na tela, sem rolar a página.
+     A prévia se ajusta à altura da janela; as informações rolam dentro da coluna e a resposta fica sempre visível embaixo. */
+  @media(min-width:601px){
+    html,body{height:100%}
+    body{display:flex;flex-direction:column;overflow:hidden}
+    .top{padding:10px 16px 2px}.top img{height:30px}
+    .wrap{flex:1;min-height:0;width:100%;max-width:1180px;display:flex;flex-direction:column;padding:6px 16px 14px}
+    .intro{margin:0 auto 8px}.intro h1{font-size:17px;margin-bottom:2px}.intro p{font-size:12.5px}
+    .msg{margin:0 0 8px;padding:7px 12px;font-size:12.5px;max-height:58px;overflow:auto}.msg b{display:inline;margin-right:6px}
+    .card{flex:1;min-height:0;display:flex;flex-direction:column}
+    .nav{padding:8px 14px}
+    .item{flex:1;min-height:0;grid-template-columns:minmax(0,42%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:22px;padding:14px 20px}
+    .left{position:static;align-self:stretch;min-height:0;display:flex;flex-direction:column;align-items:center;gap:8px}
+    .pv{flex:1;min-height:0;width:100%;container-type:size;display:flex;justify-content:center;align-items:flex-start}
+    /* Feed: largura calculada para caber cabeçalho + imagem 4:5 + ícones + 2 linhas de legenda na altura disponível. */
+    .pv-phone{width:min(100cqw,380px,calc((100cqh - 190px)*.8));max-height:100cqh;display:flex;flex-direction:column}
+    .pv-phone>*{flex:none}.pv-phone .pv-media{flex:0 1 auto;min-height:0}
+    .pv-phone{container-type:inline-size}
+    @container (max-width:290px){.pv-bar svg{display:none}.pv-bar{font-size:11px}}
+    .pv-phone .pv-cap{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding-bottom:10px}
+    .pv-phone .pv-fbtext{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .pv-phone .pv-more{display:none}
+    .pv-tall{height:min(100cqh,calc(100cqw*16/9));width:auto;max-width:100cqw}
+    .right{min-height:0;display:flex;flex-direction:column}
+    .info{flex:1;min-height:0;overflow:auto;padding-right:6px}
+    .box{max-height:none}
+    .decide{margin-top:12px;padding-top:12px}.decide .lbl{margin:0 0 6px}
+    .ch{flex-direction:row;justify-content:center;padding:10px 8px}.ch svg{width:18px;height:18px}
+    textarea{min-height:64px;height:64px}
+    .send{margin-top:10px;padding:12px}
+    .answered{margin-top:12px}
+    .done{overflow:auto}
+  }
 </style>
 </head>
 <body>
-<header><img src="brand/logo-periferica.png" alt="Periférica"></header>
-<main id="app"><p class="muted">Carregando…</p></main>
+<div class="top"><img src="brand/logo-periferica.png" alt="Periférica"></div>
+<div class="wrap" id="app"><p class="intro" style="color:#a1a1aa">Carregando…</p></div>
+<script src="js/previa.js"></script>
 <script>
-// Página do cliente: mostra só a entrega, a legenda e a mensagem da equipe.
-const t=new URLSearchParams(location.search).get('t')||'';
+/* Página de aprovação do cliente (sem login). Dois tipos de link:
+   ?l=…  lote com os conteúdos escolhidos pela equipe (o normal)   ?t=…  link antigo de um conteúdo só
+   Cada conteúdo aparece como ficaria no Instagram/Facebook. O cliente aprova, pede ajuste ou reprova (com motivo). */
+const q=new URLSearchParams(location.search),lote=q.get('l')||'',single=q.get('t')||'';
 const app=document.getElementById('app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const FMT={feed:'Post (feed)',stories:'Stories',reels:'Reels'},CH={instagram:'Instagram',facebook:'Facebook',ambos:'Instagram e Facebook'};
+const FMT={feed:'Post no feed',stories:'Stories',reels:'Reels'},CAT={social:'Post',campanha:'Anúncio',video_organico:'Vídeo',video_campanha:'Vídeo de anúncio'};
+const ST={aguardando:'Aguardando sua resposta',aprovada:'Aprovado',ajustes:'Ajuste solicitado',reprovada:'Reprovado',producao:'Em ajuste pela equipe'};
+const fdt=d=>d?d.split('-').reverse().join('/'):'';
+const I={
+  ok:'<path d="M20 6 9 17l-5-5"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',no:'<path d="M18 6 6 18M6 6l12 12"/>',
+  play:'<path d="M8 5.5v13l11-6.5z" fill="currentColor"/>',
+  left:'<path d="M15 18l-6-6 6-6"/>',right:'<path d="M9 18l6-6-6-6"/>',
+};
+const ico=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[k]}</svg>`;
+let D=null,cur=0,net={},choice={},draft={};  // draft: o que o cliente já escreveu em cada conteúdo
+
 async function load(){
-  const r=await fetch('/api/tasks/cliente?t='+encodeURIComponent(t));const d=await r.json().catch(()=>({}));
-  if(!r.ok){app.innerHTML=`<div class="done"><b>Link indisponível</b><p class="muted">${esc(d.error||'Peça um novo link para a equipe.')}</p></div>`;return;}
-  const respondido=d.status!=='aguardando';
-  app.innerHTML=`<h1>${esc(d.title)}</h1><p class="muted">${esc(d.client)} · ${FMT[d.format]||''} · ${CH[d.channels]||''}</p>
-    ${d.message?`<div class="msg">${esc(d.message)}</div>`:''}
-    <div class="grid">
-      <div class="frame ${esc(d.format)}">${d.media?(d.media.kind==='video'?`<video src="${esc(d.media.url)}" controls playsinline></video>`:`<img src="${esc(d.media.url)}" alt="Prévia">`):'<p class="muted">Sem prévia.</p>'}</div>
-      <div>${d.caption?`<label>Legenda</label><div class="cap">${esc(d.caption)}</div>`:''}
-        ${respondido?`<div class="done"><b>${d.status==='aprovada'?'Aprovado. Obrigado!':'Pedido de ajuste recebido. Obrigado!'}</b><p class="muted">A equipe da Periférica já foi avisada.</p></div>`
-        :`<label>Comentário (obrigatório para pedir ajuste)</label><textarea id="c" placeholder="Escreva aqui se quiser mudar algo"></textarea>
-          <div class="btns"><button class="ok" id="ap">Aprovar</button><button class="adj" id="aj">Pedir ajustes</button></div><p class="muted" id="err" style="color:#f87171"></p>`}
-      </div></div>`;
-  if(respondido)return;
-  const go=async decision=>{const c=document.getElementById('c').value;if(decision==='ajustes'&&c.trim().length<3){document.getElementById('err').textContent='Conte o que você gostaria de ajustar.';return;}
-    document.querySelectorAll('button').forEach(b=>b.disabled=true);
-    const r=await fetch('/api/tasks/cliente',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t,decision,comment:c})});const d2=await r.json().catch(()=>({}));
-    if(!r.ok){document.getElementById('err').textContent=d2.error||'Não foi possível enviar.';document.querySelectorAll('button').forEach(b=>b.disabled=false);return;}
-    load();};
-  document.getElementById('ap').onclick=()=>go('aprovar');document.getElementById('aj').onclick=()=>go('ajustes');
+  const r=await fetch(lote?'/api/aprovacao?l='+encodeURIComponent(lote):'/api/tasks/cliente?t='+encodeURIComponent(single));
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok){app.innerHTML=`<div class="card"><div class="done"><h2>Link indisponível</h2><p>${esc(d.error||'Peça um novo link para a equipe da Periférica.')}</p></div></div>`;return;}
+  // O link antigo devolve um conteúdo só: monta no mesmo formato do lote.
+  D=lote?d:{client:d.client,message:d.message,profiles:d.profiles,items:[{id:'',title:d.title,category:d.category,format:d.format,channels:d.channels,caption:d.caption,art_text:d.art_text,publish_date:d.publish_date,media:d.media,
+    status:d.status==='aguardando'?'aguardando':d.status==='aprovada'?'aprovada':['ajustes','reprovada'].includes(d.status)?d.status:'producao'}]};
+  const first=D.items.findIndex(i=>i.status==='aguardando');cur=first<0?0:first;
+  draw();
+}
+
+// ---------- tela ----------
+function draw(){
+  const it=D.items,pend=it.filter(i=>i.status==='aguardando').length;
+  if(!it.length){app.innerHTML='<div class="card"><div class="done"><h2>Nada para aprovar neste link.</h2></div></div>';return;}
+  if(!pend&&!D.reviewing)return final();
+  const i=it[cur],k=cur;
+  if(!net[k])net[k]=i.channels==='facebook'?'facebook':'instagram';
+  const nets=i.channels==='ambos'&&!['stories','reels'].includes(i.format);
+  const ch=choice[k]||'';
+  app.innerHTML=`
+    <div class="intro"><h1>Olá! Seus conteúdos para aprovação</h1><p>${esc(D.client)} · veja como cada um vai ficar publicado e escolha <b>aprovar</b>, <b>pedir ajuste</b> ou <b>reprovar</b>.</p></div>
+    ${D.message?`<div class="msg"><b>Mensagem da equipe Periférica</b>${esc(D.message)}</div>`:''}
+    <div class="card">
+      <div class="nav"><span class="count">Conteúdo ${cur+1} de ${it.length}${pend?` · <span style="color:#fbbf24">${pend} aguardando</span>`:''}</span>
+        ${it.length>1?`<button class="arrow" data-go="-1" ${cur===0?'disabled':''} aria-label="Anterior">${ico('left')}</button>
+        <div class="dots">${it.map((x,n)=>`<button class="dot ${n===cur?'on':''}" data-to="${n}" title="${esc(x.title)} · ${ST[x.status]}" style="${x.media&&x.media.kind!=='video'?`background-image:url('${esc(x.media.url)}')`:''}">${x.media&&x.media.kind==='video'?`<span class="pl">${ico('play')}</span>`:''}<i class="s-${x.status}"></i></button>`).join('')}</div>
+        <button class="arrow" data-go="1" ${cur===it.length-1?'disabled':''} aria-label="Próximo">${ico('right')}</button>`:''}</div>
+      <div class="item">
+        <div class="left">
+          ${nets?`<div class="nets">${['instagram','facebook'].map(n=>`<button data-net="${n}" class="${net[k]===n?'on':''}">${n==='instagram'?'Instagram':'Facebook'}</button>`).join('')}</div>`:''}
+          <div class="pv">${PFPrevia.html(i,{net:net[k],profiles:D.profiles,client:D.client,key:k})}</div>
+          <div class="hint">Prévia de como vai aparecer${i.media&&i.media.kind==='video'?' · aperte o play para ver o vídeo':''}</div>
+        </div>
+        <div class="right"><div class="info">
+          <h2>${esc(i.title)}</h2>
+          <div class="tags"><span class="tag st-${i.status}">${ST[i.status]}</span><span class="tag">${[CAT[i.category],FMT[i.format]].filter(Boolean).join(' · ')}</span>
+            ${i.channels?`<span class="tag">${i.channels==='ambos'?'Instagram e Facebook':i.channels==='facebook'?'Facebook':'Instagram'}</span>`:''}${i.publish_date?`<span class="tag">Publicação prevista: ${fdt(i.publish_date)}</span>`:''}</div>
+          ${i.caption?`<div class="lbl">Legenda</div><div class="box">${esc(i.caption)}</div>`:''}
+          ${i.art_text?`<div class="lbl">Texto da arte</div><div class="box">${esc(i.art_text)}</div>`:''}
+          ${i.script?`<div class="lbl">Roteiro</div><div class="box">${esc(i.script)}</div>`:''}
+          </div>
+          ${i.status==='aguardando'?`<div class="decide">
+            <div class="lbl" style="margin-top:0">Sua resposta</div>
+            <div class="choices">
+              <button class="ch aprovar ${ch==='aprovar'?'on':''}" data-ch="aprovar">${ico('ok')}Aprovar</button>
+              <button class="ch ajustes ${ch==='ajustes'?'on':''}" data-ch="ajustes">${ico('edit')}Ajustar</button>
+              <button class="ch reprovar ${ch==='reprovar'?'on':''}" data-ch="reprovar">${ico('no')}Reprovar</button>
+            </div>
+            <div id="why" ${ch?'':'hidden'}>
+              <div class="lbl">${ch==='aprovar'?'Algum comentário? (opcional)':ch==='reprovar'?'Por que não aprovou? O que precisa mudar?':'O que você quer que a gente ajuste?'}</div>
+              <textarea id="txt" placeholder="${ch==='aprovar'?'Se quiser, deixe um recado para a equipe':ch==='reprovar'?'Conte o motivo e o que você gostaria de ver':'Ex.: trocar a foto, mudar a cor do título, ajustar a legenda…'}"></textarea>
+            </div>
+            <button class="send" id="send" ${ch?'':'disabled'}>${ch==='aprovar'?'Confirmar aprovação':ch?'Enviar resposta':'Escolha uma opção acima'}</button>
+            <div class="err" id="err"></div>
+          </div>`
+          :`<div class="answered ${i.status==='aprovada'?'ok':'no'}"><b>${i.status==='aprovada'?'Você aprovou este conteúdo. Obrigado!':i.status==='producao'?'A equipe está ajustando este conteúdo.':'Recebemos sua resposta.'}</b>${i.status==='aprovada'?'Ele segue para a publicação.':'A equipe já está ajustando e envia de novo para você aprovar.'}</div>`}
+        </div>
+      </div>
+    </div>`;
+  bind(i,k);
+}
+function bind(i,k){
+  const txt=document.getElementById('txt');
+  if(txt){txt.value=draft[k]||'';txt.oninput=()=>{draft[k]=txt.value;};}
+  app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{cur=Math.max(0,Math.min(D.items.length-1,cur+Number(b.dataset.go)));D.reviewing=true;draw();scrollTo({top:0,behavior:'smooth'});});
+  app.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>{cur=Number(b.dataset.to);D.reviewing=true;draw();});
+  app.querySelectorAll('[data-net]').forEach(b=>b.onclick=()=>{net[k]=b.dataset.net;draw();});
+  PFPrevia.bind(app);
+  app.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>{choice[k]=b.dataset.ch;draw();if(b.dataset.ch!=='aprovar')document.getElementById('txt').focus();});
+  const send=document.getElementById('send');if(!send)return;
+  send.onclick=async()=>{
+    const decision=choice[k],c=(document.getElementById('txt')?.value||'').trim(),err=document.getElementById('err');
+    if(!decision)return;
+    if(decision==='ajustes'&&c.length<3){err.textContent='Conte o que você gostaria de ajustar.';return;}
+    if(decision==='reprovar'&&c.length<5){err.textContent='Para reprovar, conte o motivo e o que precisa mudar.';return;}
+    send.disabled=true;send.textContent='Enviando…';err.textContent='';
+    const body=lote?{l:lote,task_id:i.id,decision,comment:c}:{t:single,decision,comment:c};
+    const r=await fetch(lote?'/api/aprovacao':'/api/tasks/cliente',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok){err.textContent=d.error||'Não foi possível enviar. Tente de novo.';send.disabled=false;send.textContent='Enviar resposta';return;}
+    i.status=decision==='aprovar'?'aprovada':decision==='reprovar'?'reprovada':'ajustes';
+    delete choice[k];delete draft[k];D.reviewing=false;
+    // Vai para o próximo conteúdo que ainda espera resposta.
+    const next=D.items.findIndex((x,n)=>n>cur&&x.status==='aguardando'),any=D.items.findIndex(x=>x.status==='aguardando');
+    cur=next>=0?next:any>=0?any:cur;
+    draw();scrollTo({top:0,behavior:'smooth'});
+  };
+}
+function final(){
+  const it=D.items,ap=it.filter(i=>i.status==='aprovada').length;
+  app.innerHTML=`<div class="card"><div class="done">
+    <div class="big">${ico('ok')}</div>
+    <h2>Tudo respondido. Obrigado!</h2>
+    <p>${ap===it.length?'Você aprovou todos os conteúdos. Eles seguem para a publicação.':'A equipe da Periférica já recebeu suas respostas e vai cuidar dos ajustes.'}</p>
+    <div class="sumlist">${it.map((i,n)=>`<div><span>${esc(i.title)}</span><span class="tag st-${i.status}">${ST[i.status]}</span></div>`).join('')}</div>
+    <p style="margin-top:18px"><button class="linkbtn" id="rev">Ver os conteúdos de novo</button></p>
+  </div></div>`;
+  document.getElementById('rev').onclick=()=>{D.reviewing=true;cur=0;draw();};
 }
 load();
 </script>

@@ -12,12 +12,9 @@
     ]},
     {group:'Operação',icon:'layout-grid',items:[
       {area:'onboarding',href:'onboarding.html',icon:'square-check-big',label:'Onboarding'},
-      {area:'gestao',href:'gestao.html',icon:'square-kanban',label:'Gestão'},
-      {area:'revisao',href:'revisao.html',icon:'eye',label:'Revisão'},
-      {area:'copy',href:'copy.html',icon:'pen-line',label:'Copy'},
-      {area:'design',href:'design.html',icon:'palette',label:'Design'},
-      {area:'publicacoes',href:'publicacoes.html',icon:'send',label:'Publicações'},
-      {area:'trafego',href:'trafego.html',icon:'bar-chart-3',label:'Tráfego'},
+      // Gestão (social media) e Tráfego (campanha) têm a esteira de produção: Copy, Design e Revisão trabalham nelas.
+      {area:['gestao','copy','design','revisao'],href:'gestao.html',icon:'square-kanban',label:'Gestão'},
+      {area:['trafego','copy','design','revisao'],href:'trafego.html',icon:'bar-chart-3',label:'Tráfego'},
       {area:'projetos',href:'projetos.html',icon:'folder-kanban',label:'Projetos'},
     ]},
     {group:'Financeiro · Direção',icon:'chart-no-axes-column',items:[
@@ -38,6 +35,7 @@
       {area:'clientes',href:'clientes.html',icon:'contact',label:'Clientes',ref:true},
       {area:'contratos',href:'contratos.html',icon:'file-signature',label:'Contratos',ref:true},
       {area:'equipe',href:'equipe.html',icon:'user-cog',label:'Usuários',ref:true},
+      {href:'cadastros.html#variavel',icon:'badge-dollar-sign',label:'Variável (metas e valores)'},
       {href:'cadastros.html#ponto',icon:'clock',label:'Relógio ponto'},
     ]},
     {group:'Configurações',icon:'settings',items:[
@@ -53,7 +51,7 @@
   const colorOf=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return PALETTE[h%PALETTE.length];};
 
   // areas: lista de áreas liberadas (null = ainda não sabemos; mostra só o Início).
-  const allowed=(i,areas)=>!i.area||areas===true||(Array.isArray(areas)&&areas.includes(i.area));
+  const allowed=(i,areas)=>!i.area||areas===true||(Array.isArray(areas)&&[].concat(i.area).some(a=>areas.includes(a)));
   function nav(areas){
     return MENU.map(m=>m.group?{...m,items:m.items.filter(i=>allowed(i,areas))}:m).filter(m=>m.group?m.items.length:allowed(m,areas)).map(m=>{
       if(!m.group)return `<a href="${m.href}" class="${m.href===page?'active':''}"><i data-lucide="${m.icon}"></i>${m.label}</a>`;

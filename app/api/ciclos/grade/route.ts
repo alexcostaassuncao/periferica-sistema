@@ -1,7 +1,7 @@
 import {database} from '../../../../db/raw';
 import {sha256} from '../../../../lib/session';
-import {logTask} from '../../../../db/tarefas';
-import {monthLabel,taskApproved} from '../../../../db/ciclos';
+import {clientDecision,clientView} from '../../../../db/aprovacao';
+import {monthLabel} from '../../../../db/ciclos';
 
 /* Portal do cliente — grade do mês (sem login, pelo link gerado na Gestão).
    Mostra só o que já passou pela revisão interna (etapa "Com o cliente") e o que já foi aprovado.
@@ -25,9 +25,9 @@ export async function GET(req:Request){
   return json({client:y.client_name,month:y.month,label:monthLabel(y.month),
     items:visible.map(t=>({id:t.id,title:t.title,category:t.category,format:t.format,channels:t.channels,publish_date:t.publish_date,
       art_text:t.art_text,caption:t.caption,script:t.category.startsWith('video')?t.script:'',media:t.url?{url:t.url,kind:t.kind}:null,
-      status:t.stage==='aprovada'?'aprovada':t.client_status==='ajustes'?'ajustes':'aguardando'})),
+      status:clientView(t)})),
     summary:{total:rows.length,aguardando:visible.filter(t=>t.stage==='cliente').length,aprovadas:visible.filter(t=>t.stage==='aprovada').length,
-      ajustes:rows.filter(t=>t.client_status==='ajustes'&&t.stage!=='aprovada').length,producao:rows.length-visible.length}});
+      ajustes:rows.filter(t=>['ajustes','reprovada'].includes(t.client_status)&&t.stage!=='aprovada').length,producao:rows.length-visible.length}});
 }
 
 export async function POST(req:Request){
@@ -38,21 +38,6 @@ export async function POST(req:Request){
   const t:any=await db.prepare('SELECT id,stage,client_status FROM tasks WHERE id=? AND client_id=? AND plan_month=?').bind(String(p.task_id||''),y.client_id,y.month).first();
   if(!t)return json({error:'Conteúdo não encontrado nesta grade.'},404);
   if(t.stage!=='cliente')return json({error:'Este conteúdo já foi respondido. Obrigado!'},409);
-  const now=Date.now(),comment=String(p.comment||'').trim().slice(0,2000);
-  if(p.decision==='aprovar'){
-    const r=await db.prepare("UPDATE tasks SET stage='aprovada',client_status='aprovada',client_feedback=?,updated_at=? WHERE id=? AND stage='cliente'").bind(comment,now,t.id).run();
-    if(!r.meta.changes)return json({error:'Este conteúdo já foi respondido.'},409);
-    await logTask(t.id,null,'aprovada',{from:'cliente',to:'aprovada',reason:comment||'Aprovado pelo cliente na grade do mês.'});
-    await taskApproved(t.id);
-    return json({ok:true});
-  }
-  if(p.decision==='ajustes'){
-    if(comment.length<3)return json({error:'Conte o que você gostaria de alterar.'},400);
-    // Volta para a Revisão da consultora com o pedido do cliente; ela encaminha para quem faz o ajuste (Copy, Videomaker ou Design).
-    const r=await db.prepare("UPDATE tasks SET stage='revisao',client_status='ajustes',client_feedback=?,updated_at=? WHERE id=? AND stage='cliente'").bind(comment,now,t.id).run();
-    if(!r.meta.changes)return json({error:'Este conteúdo já foi respondido.'},409);
-    await logTask(t.id,null,'cliente_ajustes',{from:'cliente',to:'revisao',reason:comment});
-    return json({ok:true});
-  }
-  return json({error:'Escolha aprovar ou pedir alteração.'},400);
+  const r=await clientDecision(t.id,String(p.decision||''),String(p.comment||''),'grade do mês');
+  return 'error' in r?json({error:r.error},r.status):json({ok:true});
 }

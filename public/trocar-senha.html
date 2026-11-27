@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crie sua senha • Periférica</title>
+<link rel="icon" href="favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--orange:#ff580b;--muted:#8a8a8a}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;font-family:"Inter",system-ui,sans-serif;background:#111;color:#fff}
+.card{width:min(400px,100%)}
+.brand{text-align:center;margin-bottom:26px}
+.brand img{height:44px;margin-bottom:22px}
+h1{font-size:22px;font-weight:900;margin:0;text-transform:uppercase;letter-spacing:-.03em}
+.brand p{margin:10px 0 0;color:var(--muted);font-size:13px;font-weight:600;line-height:1.55}
+label{display:block;margin-bottom:14px;font-size:10px;font-weight:900;color:var(--muted);text-transform:uppercase;letter-spacing:.14em}
+input{font:inherit;display:block;width:100%;margin-top:6px;background:#000;border:1px solid #ffffff1a;border-radius:3px;padding:13px 16px;color:#fff;font-size:14px;font-weight:700}
+input:focus{border-color:var(--orange);outline:none}
+.rules{font-size:12px;color:var(--muted);margin:-4px 0 16px;line-height:1.6}
+.rules span.ok{color:#4ade80}
+.btn{width:100%;border:0;border-radius:3px;padding:16px;background:var(--orange);color:#fff;font:inherit;font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.16em;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.msg{font-size:13px;font-weight:700;text-align:center;min-height:20px;margin:16px 0 0;line-height:1.5;color:#f87171}
+.out{display:block;margin:16px auto 0;background:none;border:0;color:var(--muted);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:underline}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="brand">
+    <img src="brand/logo-periferica.png" alt="Periférica">
+    <h1>Crie sua senha</h1>
+    <p id="hello">Você entrou com a senha provisória. Para sua segurança, crie agora a sua senha pessoal. Só você vai saber.</p>
+  </div>
+  <form id="f">
+    <label>Senha provisória (a que você recebeu)<input id="cur" type="password" autocomplete="current-password" required></label>
+    <label>Nova senha<input id="pw" type="password" autocomplete="new-password" required minlength="8"></label>
+    <label>Repita a nova senha<input id="pw2" type="password" autocomplete="new-password" required></label>
+    <div class="rules" id="rules"></div>
+    <button class="btn" id="go">Salvar e entrar</button>
+    <p class="msg" id="msg" aria-live="polite"></p>
+  </form>
+  <button class="out" id="out">Sair</button>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+fetch('/api/auth/me').then(r=>r.ok?r.json():null).then(u=>{if(u&&u.name)$('hello').textContent=`Olá, ${u.name.split(' ')[0]}! Você entrou com a senha provisória. Para sua segurança, crie agora a sua senha pessoal. Só você vai saber.`;}).catch(()=>{});
+function rules(){
+  const p=$('pw').value,ok=[p.length>=8,/[a-zA-Z]/.test(p)&&/\d/.test(p),p&&p===$('pw2').value];
+  $('rules').innerHTML=[['Pelo menos 8 caracteres',ok[0]],['Letras e números',ok[1]],['As duas senhas iguais',ok[2]]].map(([t,v])=>`<span class="${v?'ok':''}">${v?'✓':'•'} ${t}</span>`).join('<br>');
+  return ok.every(Boolean);
+}
+$('pw').oninput=$('pw2').oninput=rules;rules();
+$('f').onsubmit=async e=>{
+  e.preventDefault();$('msg').textContent='';
+  if(!rules()){$('msg').textContent='Confira as regras da senha acima.';return;}
+  $('go').disabled=true;
+  const r=await fetch('/api/auth/change-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({current:$('cur').value,password:$('pw').value})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok){$('msg').textContent=d.error||'Não foi possível salvar.';$('go').disabled=false;if(r.status===401)location.href='login.html';return;}
+  location.href='inicio.html';
+};
+$('out').onclick=async()=>{await fetch('/api/auth/logout',{method:'POST'}).catch(()=>{});location.href='login.html';};
+</script>
+</body>
+</html>

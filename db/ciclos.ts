@@ -18,7 +18,11 @@ export const monthLabel=(month:string)=>`${MES[+month.slice(5)-1]} de ${month.sl
 // Competência da tarefa: o mês do plano; tarefas avulsas (sem plano) contam no mês do prazo.
 export const COMP="COALESCE(NULLIF(t.plan_month,''),substr(t.due_date,1,7))";
 // Janela de reuniões de planejamento do ciclo: dia 20 de (mês-2) até dia 10 de (mês-1).
-export function meetingWindow(month:string){return {from:addMonths(month,-2)+'-20',to:addMonths(month,-1)+'-10'};}
+// Janela das reuniões de planejamento da competência (padrão: dia 20 de dois meses antes até o dia 01 do mês anterior).
+// Os dias são ajustados em Cadastros → Variável (as APIs passam o cadastro em "p").
+type DiaRel={mes:number;dia:number};
+const diaRel=(month:string,x:DiaRel)=>{const m=addMonths(month,x.mes),[y,mm]=m.split('-').map(Number);return m+'-'+String(Math.min(x.dia,new Date(y,mm,0).getDate())).padStart(2,'0');};
+export function meetingWindow(month:string,p:{inicio:DiaRel;fim:DiaRel}={inicio:{mes:-2,dia:20},fim:{mes:-1,dia:1}}){return {from:diaRel(month,p.inicio),to:diaRel(month,p.fim)};}
 
 // Prazo sugerido: sexta-feira da semana de produção em que a peça cai.
 function prazos(month:string,weeks:number,qty:number,freq:string,total:number){

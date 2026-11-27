@@ -5,6 +5,8 @@ import {siteOrigin} from '../../../db/social';
 import {logEvent} from '../../../db/clientes';
 import {STAGE_ROLE,type U} from '../../../db/tarefas';
 import {isMonth,meetingWindow,monthLabel,openCycle,planPreview,syncCycles} from '../../../db/ciclos';
+import {variavelConfig} from '../../../db/variavel';
+const janelaReunioes=async(month:string)=>{const c=await variavelConfig();return meetingWindow(month,{inicio:c.prazos.reuniao_inicio,fim:c.prazos.reuniao_fim});};
 
 /* Ciclo mensal de um cliente (Gestão → aba "Ciclo do mês").
    GET ?client=ID&month=YYYY-MM   ciclo, entregas (grade), reuniões da janela de planejamento e prévia do plano
@@ -39,7 +41,7 @@ export async function GET(req:Request){
       (SELECT kind FROM task_versions v WHERE v.task_id=t.id ORDER BY version DESC LIMIT 1) AS last_kind,
       EXISTS (SELECT 1 FROM publications p JOIN publication_targets pt ON pt.publication_id=p.id WHERE p.task_id=t.id AND pt.status='published') AS publicada
     FROM tasks t WHERE t.client_id=? AND COALESCE(NULLIF(t.plan_month,''),substr(t.due_date,1,7))=? ORDER BY t.required DESC,t.category,t.publish_date,t.due_date,t.created_at`).bind(c.id,month).all()).results;
-  const w=meetingWindow(month);
+  const w=await janelaReunioes(month);
   const meetings=(await db.prepare(`SELECT id,title,date,start_time,minutes_summary,(minutes_text<>'') AS has_minutes FROM meetings
     WHERE client_id=? AND (date BETWEEN ? AND ? OR id=?) ORDER BY date,start_time`).bind(c.id,w.from,w.to,cycle?.meeting_id||'').all()).results;
   return json({client:{id:c.id,name:c.name,squad:c.squad,service_start:c.service_start,service_end:c.service_end},month,label:monthLabel(month),window:w,

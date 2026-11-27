@@ -2,6 +2,8 @@ import {database} from '../../../db/raw';
 import {canAccess,currentUser} from '../../../lib/auth';
 import type {U} from '../../../db/tarefas';
 import {COMP,isMonth,meetingWindow,syncCycles} from '../../../db/ciclos';
+import {variavelConfig} from '../../../db/variavel';
+const janelaReunioes=async(month:string)=>{const c=await variavelConfig();return meetingWindow(month,{inicio:c.prazos.reuniao_inicio,fim:c.prazos.reuniao_fim});};
 
 /* Gestão por competência (mês). Cada mês é independente: a pendência de outubro continua em outubro
    e aparece em "Pendências anteriores" — não muda o que foi contratado para o mês seguinte.
@@ -32,10 +34,10 @@ export async function GET(req:Request){
   const tasks=(await db.prepare(`SELECT t.id,t.client_id,t.title,t.stage,t.client_status,t.category,t.due_date,t.publish_date,t.required,t.assignee_id,t.responsible_id,
       EXISTS (SELECT 1 FROM publications p JOIN publication_targets pt ON pt.publication_id=p.id WHERE p.task_id=t.id AND pt.status='published') AS publicada,
       EXISTS (SELECT 1 FROM publications p WHERE p.task_id=t.id) AS agendada
-    FROM tasks t WHERE ${inIds} AND ${COMP}=?`).bind(...ids,month).all()).results as any[];
+    FROM tasks t WHERE ${inIds} AND t.category<>'projeto' AND ${COMP}=?`).bind(...ids,month).all()).results as any[];
   // Pendências de meses anteriores (qualquer competência), sem misturar com o mês escolhido
   const pend=(await db.prepare(`SELECT t.id,t.client_id,t.title,t.stage,t.client_status,t.category,t.due_date,t.assignee_id,${COMP} AS comp
-    FROM tasks t WHERE ${inIds} AND ${COMP}<? AND ${COMP}<>'' AND t.stage<>'aprovada' ORDER BY comp,t.due_date LIMIT 500`).bind(...ids,month).all()).results as any[];
+    FROM tasks t WHERE ${inIds} AND t.category<>'projeto' AND ${COMP}<? AND ${COMP}<>'' AND t.stage<>'aprovada' ORDER BY comp,t.due_date LIMIT 500`).bind(...ids,month).all()).results as any[];
   const late=(t:any)=>t.stage!=='aprovada'&&t.due_date&&t.due_date<hoje;
   const pendBy=new Map<string,number>();for(const t of pend)pendBy.set(t.client_id,(pendBy.get(t.client_id)||0)+1);
   const out=clients.map(c=>{
@@ -47,9 +49,9 @@ export async function GET(req:Request){
       concluido:c.cycle_status==='concluido'||(base.length>0&&done===base.length),
       abertas:T.filter(t=>t.stage!=='aprovada').length,
       atrasadas:T.filter(late).length,
-      producao:T.filter(t=>['gestao','copy','video','design'].includes(t.stage)).length,
+      producao:T.filter(t=>['gestao','copy','rev_copy','video','design'].includes(t.stage)).length,
       revisao:T.filter(t=>t.stage==='revisao').length,
-      ajustes:T.filter(t=>t.client_status==='ajustes'&&t.stage!=='aprovada').length,
+      ajustes:T.filter(t=>['ajustes','reprovada'].includes(t.client_status)&&t.stage!=='aprovada').length,
       cliente:T.filter(t=>t.stage==='cliente').length,
       aprovadas:T.filter(t=>t.stage==='aprovada').length,
       publicadas:T.filter(t=>t.publicada).length,
@@ -63,7 +65,7 @@ export async function GET(req:Request){
     r.abertas++;if(late(t))r.atrasadas++;resp.set(k,r);
   }
   const cname=Object.fromEntries(clients.map(c=>[c.id,c.name]));
-  return Response.json({month,window:meetingWindow(month),clients:out,
+  return Response.json({month,window:await janelaReunioes(month),clients:out,
     tasks:tasks.map(t=>({...t,client_name:cname[t.client_id],assignee_name:names[t.assignee_id]||''})),
     byResponsible:[...resp.values()].sort((a,b)=>b.abertas-a.abertas),
     pendencias:pend.map(t=>({...t,client_name:cname[t.client_id],assignee_name:names[t.assignee_id]||''}))},

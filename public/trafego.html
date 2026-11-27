@@ -9,6 +9,8 @@
 <link rel="stylesheet" href="css/app.css">
 <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 <script src="js/app.js"></script>
+<script src="js/tarefa.js"></script>
+<script src="js/esteira.js"></script>
 <style>
   .top{display:grid;grid-template-columns:1.6fr 1fr;gap:16px;margin-bottom:16px}
   .ring{position:relative;width:160px;height:160px;flex:none}
@@ -32,9 +34,12 @@
 </head>
 <body>
 <script>
-const content=PF.shell({title:'Tráfego',subtitle:'Campanhas, investimentos e acompanhamento.',crumbs:[['Operação'],['Tráfego']],search:'Buscar campanha, cliente...'});
+const root=PF.shell({title:'Tráfego',subtitle:'Criativos de campanha: briefing → copy → design → aprovações → subir na campanha.',crumbs:[['Operação'],['Tráfego']],search:false});
+let content=root;
 const thumb=n=>`<span class="tthumb" style="background:linear-gradient(135deg,${PF.colorOf(n)}88,${PF.colorOf(n+'x')}44)"><i data-lucide="megaphone"></i></span>`;
 const need=[['Novembro – Captação de leads','Clínica Vida+','Para lançar','solid-orange','10/11/2026',1000,'Abrir'],['Black Friday','Elegance','Saldo baixo','solid-red','15/11/2026',3000,'Ver'],['Ofertas de fim de ano','Mercado Doce','Aguardando cliente','gray','20/11/2026',1500,'Ver'],['Lançamento coleção','Filetto Uniformes','Para lançar','solid-orange','12/11/2026',1000,'Abrir'],['Campanha institucional','ELOWAY APP','Em análise','gray','18/11/2026',2000,'Ver']];
+// Painel de campanhas: ainda com dados de exemplo (vai ligar na API de anúncios da Meta).
+function campanhas(){
 const inv=12500,goal=15000,p=inv/goal*100;
 content.innerHTML=`
 <section class="grid g4 mb">
@@ -67,6 +72,20 @@ content.innerHTML=`
     <div class="res">${[['125.430','Alcance','↑ 12%','up'],['8.942','Cliques','↑ 18%','up'],['R$ 1,48','Custo por clique','↓ 12%','up'],['382','Leads','↑ 26%','up']].map(([v,l,d,k])=>`<div><b>${v}<span class="delta ${k}">${d}</span></b><small>${l}</small></div>`).join('')}</div></div>
 </section>`;
 PF.icons();
+}
+(async()=>{
+  const u=PF.user&&PF.user.id?PF.user:await new Promise(r=>document.addEventListener('pf:me',e=>r(e.detail),{once:true}));
+  const trafego=u.admin||(u.areas||[]).includes('trafego');
+  let view=trafego?(sessionStorage.getItem('pf-trafego-inicio')||'esteira'):'esteira';
+  function show(){
+    root.innerHTML=`${trafego?`<div class="toggle mb">${[['esteira','Esteira de criativos','square-kanban'],['campanhas','Campanhas','megaphone']].map(([k,l,i])=>`<button data-iv="${k}" class="${view===k?'on':''}"><i data-lucide="${i}" style="width:15px"></i> ${l}</button>`).join('')}</div>`:''}<div id="tView"></div>`;
+    PF.icons();
+    root.querySelectorAll('[data-iv]').forEach(b=>b.onclick=()=>{view=b.dataset.iv;sessionStorage.setItem('pf-trafego-inicio',view);show();});
+    content=root.querySelector('#tView');
+    if(view==='campanhas')campanhas();else PF.Esteira.board(content,{line:'trafego'});
+  }
+  show();
+})();
 </script>
 </body>
 </html>

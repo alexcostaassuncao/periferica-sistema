@@ -11,7 +11,11 @@
 
   async function form(mt={},{onDone,googleCalendar}={}){
     const [ps,cs]=await Promise.all([getPeople().catch(()=>[]),mt.lead_id?[]:getClients().catch(()=>[])]);
+    // Só participantes que estão na equipe: tira quem saiu (ou o acesso de teste local, que não é da equipe),
+    // senão o servidor recusa a reunião inteira.
     let parts=[...(mt.participants||[])];
+    if(ps.length){const fora=parts.filter(id=>!ps.some(x=>x.id===id));parts=parts.filter(id=>ps.some(x=>x.id===id));
+      if(fora.length&&mt.id)setTimeout(()=>PF.toast(`${fora.length} participante(s) que não estão mais na equipe foram retirados. Salve para confirmar.`),300);}
     const hoje=new Date().toISOString().slice(0,10);
     const m=PF.modal(`<div class="modal-head"><div><h3>${mt.id?'Editar reunião':'Nova reunião'}</h3><p class="muted small">${mt.lead_id?'Ao salvar, o lead avança para Reunião.':'Aparece na Agenda, na Gestão do cliente e no histórico.'}</p></div><button class="icon-btn" data-close><i data-lucide="x"></i></button></div>
       <form class="stack" id="f">

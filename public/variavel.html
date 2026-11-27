@@ -3,60 +3,99 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Periférica · Meu Variável</title>
+<title>Periférica · Variável</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 <script src="js/app.js"></script>
 <style>
-  .vals{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-  .vals .card b{font-size:30px;display:block;margin:6px 0 2px;letter-spacing:-.5px}
-  .crit{display:grid;grid-template-columns:44px 1fr 100px 60px 110px 24px;gap:12px;align-items:center;padding:13px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .vals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .vals .card b{font-size:28px;display:block;margin:6px 0 2px;letter-spacing:-.5px}
+  .tl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .tl div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px}
+  .tl div.now{border-color:var(--orange)}
+  .tl b{display:block;font-size:14.5px;margin-top:2px}
+  .crit{display:grid;grid-template-columns:40px minmax(0,1fr) auto 110px;gap:12px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line);font-size:13px}
   .crit:last-child{border:0}
-  .crit small{display:block;color:var(--muted);font-size:11.5px}
-  .neg{color:var(--pink);font-weight:600;text-align:right}
-  .zero{color:var(--soft);text-align:right}
-  .imp{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-  .imp .card{background:linear-gradient(180deg,rgba(255,88,11,.08),var(--panel))}
-  .imp .inner{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.25);border-radius:10px;padding:10px;margin-top:12px;font-size:12.5px}
-  @media (max-width:1100px){.imp{grid-template-columns:1fr 1fr}.crit{grid-template-columns:40px 1fr 80px 90px}.crit>:nth-child(4),.crit>:nth-child(6){display:none}}
-  @media (max-width:560px){.vals,.imp{grid-template-columns:1fr}}
+  .crit small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  .crit .v{text-align:right;font-weight:700}
+  .falt{margin:8px 0 0;padding:0;list-style:none}
+  .falt li{font-size:12px;color:var(--soft);padding:3px 0}
+  .falt li b{color:#fff;font-weight:600}
+  .carts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+  .cart b.v{font-size:24px;display:block;margin:4px 0}
+  .cart .cr{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:6px 0;border-top:1px solid var(--line)}
+  @media(max-width:900px){.vals,.tl{grid-template-columns:1fr 1fr}.crit{grid-template-columns:36px minmax(0,1fr) 90px}.crit>:nth-child(3){display:none}}
 </style>
 </head>
 <body>
 <script>
-const content=PF.shell({title:'Meu Variável',subtitle:'Seu resultado, calculado automaticamente a partir do que já está registrado no sistema.',crumbs:[['Equipe'],['Meu Variável']],search:false,
-  actions:`<select class="select-in" style="width:auto"><option>${PF.monthLabel(new Date())}</option></select>`});
-const base=500;
-const crit=[['users','orange','Reuniões e relacionamento','Atas enviadas até o dia 10','100%','green',0],['calendar-check','green','Entregas','Publicações até o dia 31','80%','yellow',-10],['circle-x','pink','Cancelamentos','1 cancelamento na squad','1 ocorrência','solid-red',-25]];
-const total=base*(1+crit.reduce((a,c)=>a+c[6],0)/100);
-content.innerHTML=`
-<div class="split" style="grid-template-columns:1fr 1fr">
-  <div class="stack">
-    <div class="vals">
-      <div class="card"><span class="muted small">Valor inicial do mês</span><b>${PF.brl(base)},00</b><span class="muted tiny">para todos os usuários</span></div>
-      <div class="card" style="border-color:rgba(255,88,11,.5)"><span class="muted small">Valor previsto</span><b style="color:var(--orange)">${PF.brl(total)},00</b><span class="muted tiny">Sujeito a alterações até o fechamento.</span></div>
-    </div>
-    <div class="card"><div class="card-head"><h2>Detalhamento dos critérios</h2>${PF.demo()}</div>
-      ${crit.map(([i,c,t,s,v,vc,p])=>`<div class="crit"><span class="ico md c-${c}"><i data-lucide="${i}"></i></span><div><b>${t}</b><small>${s}</small></div>${PF.badge(v,vc)}<span class="${p?'neg':'zero'}">${p}%</span><span class="${p?'neg':'zero'}">${p?'-':''}${PF.brl(Math.abs(base*p/100))},00</span><i data-lucide="chevron-right" class="muted"></i></div>`).join('')}
-    </div>
+// Variável calculado pelo sistema (db/variavel.ts). Mês de referência R = trabalho feito em R para o planejamento de R+1.
+const content=PF.shell({title:'Variável',subtitle:'Calculado automaticamente com o que está registrado no sistema: reuniões, entregas e cancelamentos.',crumbs:[['Equipe'],['Variável']],search:false});
+const esc=PF.esc,brl=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const ymAdd=(m,n)=>{const d=new Date(+m.slice(0,4),+m.slice(5)-1+n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');};
+const ymLabel=m=>PF.monthLabel(new Date(+m.slice(0,4),+m.slice(5)-1,1));
+const dt=d=>d?d.split('-').reverse().join('/'):'';
+const ST={ok:['Garantido','green'],perdeu:['Não atingido','solid-red'],andamento:['Em andamento','yellow'],sem:['Sem entregas no mês','gray']};
+// Head sem valor cadastrado: mostra isso em vez de "sem entregas".
+const stOf=k=>k.key==='head'&&k.status==='sem'?['Valor não cadastrado','gray']:ST[k.status];
+const CURTO={reunioes:'Reuniões',copy:'Copys',design:'Artes',cancelamento:'Cancelamento',trafego:'Tráfego',head:'Área'};
+const ICO={reunioes:['users','orange'],copy:['pen-line','purple'],design:['palette','blue'],cancelamento:['shield-check','green'],trafego:['bar-chart-3','pink'],head:['crown','yellow']};
+let mes=sessionStorage.getItem('pf-var-mes')||new Date().toISOString().slice(0,7),D=null,sel=null;
+async function load(){
+  content.innerHTML='<div class="card empty"><i data-lucide="loader"></i><div>Calculando…</div></div>';PF.icons();
+  try{D=await PF.api('/api/variavel?mes='+mes);}catch(e){content.innerHTML=`<div class="card empty"><i data-lucide="triangle-alert"></i><div>${esc(e.message)}</div></div>`;PF.icons();return;}
+  if(!sel||!D.pessoas.some(p=>p.id===sel))sel=(D.pessoas.find(p=>p.id===PF.user.id)||(!D.todos&&D.pessoas[0])||{}).id||null;
+  draw();
+}
+function pessoa(p){
+  return `<section class="vals mb">
+      <div class="card"><span class="muted small">Garantido até agora</span><b style="color:var(--green)">${brl(p.garantido)}</b><span class="muted tiny">${esc(p.name)} · ${esc(p.papel)}</span></div>
+      <div class="card" style="border-color:rgba(255,88,11,.5)"><span class="muted small">Ainda pode ganhar</span><b style="color:var(--orange)">${brl(p.possivel)}</b><span class="muted tiny">Se cumprir o que está em andamento.</span></div>
+      <div class="card"><span class="muted small">Máximo do mês</span><b>${brl(p.maximo)}</b><span class="muted tiny">${esc(p.nota||'Soma dos critérios.')}</span></div>
+    </section>
+    <div class="card"><div class="card-head"><h2>Critérios</h2></div>
+      ${p.criterios.map(k=>`<div class="crit"><span class="ico md c-${ICO[k.key][1]}"><i data-lucide="${ICO[k.key][0]}"></i></span>
+        <div><b>${esc(k.label)}</b><small>${esc(k.resumo)}${k.status==='andamento'?' Prazo: '+dt(k.prazo)+'.':''}</small>
+          ${k.faltando.length?`<ul class="falt">${k.faltando.slice(0,12).map(f=>`<li><b>${esc(f.client)}</b> · ${esc(f.title)} — ${esc(f.detail)}</li>`).join('')}${k.faltando.length>12?`<li>e mais ${k.faltando.length-12}…</li>`:''}</ul>`:''}</div>
+        ${PF.badge(...stOf(k))}<span class="v" style="color:${k.status==='ok'?'var(--green)':k.status==='perdeu'?'var(--pink)':'inherit'}">${k.status==='perdeu'?'R$ 0,00':brl(k.valor)}</span></div>`).join('')}
+    </div>`;
+}
+function draw(){
+  const J=D.janelas,hoje=new Date().toISOString().slice(0,10),p=D.pessoas.find(x=>x.id===sel);
+  const fase=hoje<=J.reuniao_fim?0:hoje<=J.copy_fim?1:hoje<=J.design_fim?2:3;
+  content.innerHTML=`
+  <div class="card mb"><div class="filters" style="margin:0">
+    <button class="icon-btn" id="mPrev" aria-label="Mês anterior"><i data-lucide="chevron-left"></i></button>
+    <div style="min-width:240px;text-align:center"><div class="muted tiny">Variável de</div><b>${ymLabel(D.ref)}</b><div class="muted tiny">planejamento de ${ymLabel(D.comp)}</div></div>
+    <button class="icon-btn" id="mNext" aria-label="Próximo mês"><i data-lucide="chevron-right"></i></button>
+    ${PF.user.admin?'<a class="link small" href="cadastros.html#variavel" style="margin-left:auto">Ajustar valores e prazos</a>':''}
   </div>
-  <div class="card"><div class="card-head"><div><h2>Como o valor é calculado</h2><p>Exemplo: cancelamento de cliente</p></div></div>
-    <div class="flow" style="flex-direction:column">
-      ${[['file-text','Registro único','O cancelamento é registrado uma vez, em Financeiro → Contratos.'],['settings','Processamento automático','O sistema identifica o squad do cliente e aplica as regras definidas.'],['bar-chart-3','Atualização em tempo real','O desconto aparece aqui para todos os usuários do squad.']].map(([i,t,d],k)=>`<div class="step" style="flex-direction:row;align-items:center;gap:14px"><span class="ico md c-orange round"><i data-lucide="${i}"></i></span><div><b>${k+1}. ${t}</b><p>${d}</p></div></div>`).join('')}
-    </div>
-  </div>
-</div>
-<h3 style="margin:22px 0 12px">Atualiza automaticamente em todas as áreas</h3>
-<section class="imp">
-  ${[['users','Clientes','Status do cliente e histórico.',`${PF.chip('Estação Lanches')}<div>Estação Lanches<br>${PF.badge('Cancelado','solid-red')}</div>`],['file-text','Financeiro','Registro de cancelamento e impacto na receita.',`<i data-lucide="file-text"></i><div>Estação Lanches<br><b style="color:var(--pink)">- R$ 2.199,00</b></div>`],['calendar-check','Gestão','Ajuste de entregas e tarefas do cliente.',`<input type="checkbox" class="chk" checked disabled><div style="flex:1">Finalizar entregas pendentes</div>${PF.badge('Pendente','yellow')}`],['bar-chart-3','Meu Variável','Desconto aplicado aos usuários do squad.',`<span class="avatar md" style="background:#3a4250">C3</span><div style="flex:1">Estação Lanches<br><span class="muted tiny">1 cancelamento</span></div><b style="color:var(--pink)">-25%</b>`]].map(([i,t,d,inner])=>`<div class="card"><div class="row"><i data-lucide="${i}" style="color:var(--orange);width:26px;height:26px"></i><div><b>${t}</b><div class="muted tiny">${d}</div></div></div><div class="inner">${inner}</div></div>`).join('')}
-</section>
-<div class="grid g2" style="margin-top:16px">
-  <div class="note"><i data-lucide="lightbulb"></i><div><b style="color:var(--orange)">Objetivo</b><br>Dar ao usuário visibilidade clara do seu desempenho, com informações automáticas, confiáveis e integradas.</div></div>
-  <div class="note"><i data-lucide="circle-check"></i><div><b style="color:var(--orange)">Resultado</b><br>Mais organização, menos planilhas e um processo de variável justo e eficiente para toda a equipe.</div></div>
-</div>`;
-PF.icons();
+  <div class="tl" style="margin-top:12px">
+    <div class="${fase===0?'now':''}">Reuniões com os clientes<b>${dt(J.reuniao_inicio)} a ${dt(J.reuniao_fim)}</b></div>
+    <div class="${fase===1?'now':''}">Copy entrega as copys<b>até ${dt(J.copy_fim)}</b></div>
+    <div class="${fase===2?'now':''}">Design entrega as artes<b>até ${dt(J.design_fim)}</b></div>
+    <div>Cancelamentos contam<b>durante ${ymLabel(D.ref)}</b></div>
+  </div></div>
+  ${D.carteiras.length?`<h3 style="margin:0 0 10px">Carteiras</h3><section class="carts mb">${D.carteiras.map(k=>`<div class="card cart">
+      <div class="row between"><b>Carteira ${k.squad}</b>${PF.badge(brl(k.maximo)+' possível','gray')}</div>
+      <span class="muted tiny">Valor do time (cada um recebe)</span><b class="v" style="color:var(--green)">${brl(k.garantido)}</b>
+      <span class="muted tiny">${k.possivel>k.garantido?'pode chegar a '+brl(k.possivel)+' · ':''}${k.membros.map(m=>esc(m.name.split(' ')[0])).join(', ')}</span>
+      <div style="margin-top:8px">${k.criterios.map(x=>`<div class="cr"><span>${esc(x.label)}</span>${PF.badge(ST[x.status][0],ST[x.status][1])}</div>`).join('')}</div></div>`).join('')}</section>`:''}
+  ${D.todos?`<div class="card mb"><div class="card-head"><div><h2>Equipe</h2><p>Clique em uma pessoa para ver o detalhe.</p></div></div>
+    ${D.pessoas.length?`<div class="table-wrap"><table class="tbl"><thead><tr><th>Pessoa</th><th>Papel</th><th>Critérios</th><th class="right">Garantido</th><th class="right">Possível</th></tr></thead><tbody>
+    ${D.pessoas.map(x=>`<tr data-p="${x.id}" style="cursor:pointer;${x.id===sel?'background:var(--orange-soft)':''}"><td><div class="who">${PF.avatar(x.name)}<b class="small">${esc(x.name)}</b></div></td><td class="small">${esc(x.papel)}</td>
+      <td><div class="row wrap" style="gap:4px">${x.criterios.map(k=>PF.badge(CURTO[k.key]+': '+stOf(k)[0],stOf(k)[1])).join('')}</div></td>
+      <td class="right"><b style="color:var(--green)">${brl(x.garantido)}</b></td><td class="right">${brl(x.possivel)}</td></tr>`).join('')}</tbody></table></div>`
+    :'<div class="empty"><i data-lucide="users"></i><div>Ninguém no variável ainda.<br><span class="tiny">Defina as carteiras em Equipe → Usuários e o tráfego de cada cliente na ficha → Equipe.</span></div></div>'}</div>`:''}
+  ${p?pessoa(p):D.todos?'':`<div class="card empty"><i data-lucide="info"></i><div>Você ainda não participa do variável.<br><span class="tiny">Entram as carteiras (consultora, copy e designer), o tráfego e os heads.</span></div></div>`}`;
+  PF.icons();
+  const go=n=>{mes=ymAdd(mes,n);sessionStorage.setItem('pf-var-mes',mes);load();};
+  content.querySelector('#mPrev').onclick=()=>go(-1);content.querySelector('#mNext').onclick=()=>go(1);
+  content.querySelectorAll('[data-p]').forEach(r=>r.onclick=()=>{sel=r.dataset.p;draw();document.querySelector('.vals')?.scrollIntoView({behavior:'smooth',block:'start'});});
+}
+load();
 </script>
 </body>
 </html>

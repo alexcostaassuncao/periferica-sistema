@@ -16,23 +16,78 @@
   a.cad:hover{border-color:var(--orange)}
   .cad.soon{opacity:.75}
   .price{white-space:nowrap}
+  .vr-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .vr-money{position:relative}.vr-money span.rs{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px}
+  .vr-money input{padding-left:36px}
+  .vr-prazo{display:grid;grid-template-columns:minmax(0,1.4fr) 90px minmax(0,1fr);gap:10px;align-items:end;padding:10px 0;border-bottom:1px solid var(--line)}
+  .vr-prazo:last-child{border:0}
+  .vr-ex{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .vr-ex div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px}
+  .vr-ex b{display:block;font-size:15px;margin-top:2px}
+  @media(max-width:900px){.vr-grid,.vr-ex{grid-template-columns:1fr 1fr}.vr-prazo{grid-template-columns:1fr 80px 1fr}}
 </style>
 </head>
 <body>
 <script>
 // Cadastros do sistema num só lugar. Vai crescendo aos poucos: o que ainda não existe aparece como "Em breve".
-const content=PF.shell({title:'Cadastros',subtitle:'Clientes, produtos e serviços, usuários, contratos e mais.',crumbs:[['Cadastros']],search:false});
+const content=PF.shell({title:'Cadastros',subtitle:'Clientes, produtos e serviços, usuários, contratos, variável e mais.',crumbs:[['Cadastros']],search:false});
 const esc=PF.esc;
 const CARDS=[
   ['produtos','package','orange','Produtos e serviços','Catálogo compartilhado pelo site de contato e pelo Comercial.','#produtos'],
+  ['variavel','badge-dollar-sign','green','Variável','Valores e prazos das metas da equipe: reuniões, copy, design e cancelamento.','#variavel'],
   ['clientes','contact','blue','Clientes','Ficha completa: contratos, serviços, equipe, documentos, histórico e cofre de senhas.','clientes.html'],
   ['contratos','file-signature','purple','Contratos','Modelos de Gestão e Projetos, elaboração, envio e assinatura.','contratos.html'],
   ['usuarios','user-cog','green','Usuários','Equipe, perfis de acesso, áreas liberadas e carteiras.','equipe.html'],
   ['ponto','clock','yellow','Relógio ponto','Registro de entrada e saída da equipe.',null],
 ];
 const brl=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+// ---------- Variável: prazos relativos ao mês planejado ----------
+const MESES_REL=[[-2,'2 meses antes do planejado'],[-1,'1 mês antes do planejado'],[0,'no mês planejado']];
+const PRAZOS=[['reuniao_inicio','Reuniões de planejamento: início','Primeiro dia para a reunião com o cliente.'],['reuniao_fim','Reuniões de planejamento: fim','Último dia para a reunião (consultora/gestor).'],
+  ['copy_fim','Copys: prazo final','Até quando o Copy envia todas as copys para revisão.'],['design_fim','Artes: prazo final','Até quando o Design envia todas as artes para aprovação.']];
+const VALORES=[['reunioes','Gestor fez as reuniões','Reuniões de todos os clientes no prazo'],['copy','Copy entregou as copys','Todas as copys no prazo'],['design','Designer entregou as artes','Todas as artes no prazo'],['cancelamento','Não houve cancelamento','Nenhum cliente cancelou no mês']];
+const HEADS=[['design','Head de Design','head_design','Proporcional às carteiras com todas as artes no prazo.'],['trafego','Head de Tráfego','head_trafego','Metas da área a definir; vale o valor cadastrado.'],['projetos','Head de Projetos','head_projetos','Metas da área a definir; vale o valor cadastrado.']];
+const ymAdd=(m,n)=>{const d=new Date(+m.slice(0,4),+m.slice(5)-1+n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');};
+const dataRel=(comp,p)=>{const m=ymAdd(comp,p.mes),[y,mm]=m.split('-').map(Number);return String(Math.min(p.dia,new Date(y,mm,0).getDate())).padStart(2,'0')+'/'+m.slice(5)+'/'+y;};
+function variavelCard(V){
+  const ed=V.podeEditar,c=V.config,comp=ymAdd(new Date().toISOString().slice(0,7),2);
+  return `<div class="card mb" id="variavel"><div class="card-head"><div><h2>Variável</h2><p>O variável é da carteira (C1, C2, C3): cada critério batido soma no valor do time e <b>cada pessoa da carteira</b> (consultora, copy e designer) recebe esse valor. Se um critério falha, todos perdem aquela parte. Entregas são tudo ou nada.</p></div>${ed?'':PF.badge('Só o administrador altera','gray')}</div>
+    <form id="vrForm">
+      <h3 class="small" style="margin:4px 0 10px">Valores do time por mês (cada pessoa da carteira recebe)</h3>
+      <div class="vr-grid">${VALORES.map(([k,l,quem])=>`<label class="field"><span>${l}</span><div class="vr-money"><span class="rs">R$</span><input class="input" type="number" min="0" step="10" name="v_${k}" value="${c.valores[k]}" ${ed?'':'disabled'}></div><small class="muted tiny">${quem}</small></label>`).join('')}</div>
+      <h3 class="small" style="margin:20px 0 10px">Tráfego e Heads</h3>
+      <div class="vr-grid">
+        <label class="field"><span>Tráfego: valor total do mês</span><div class="vr-money"><span class="rs">R$</span><input class="input" type="number" min="0" step="10" name="v_trafego_total" value="${c.valores.trafego_total}" ${ed?'':'disabled'}></div><small class="muted tiny">Dividido pela proporção de clientes de cada pessoa do tráfego (ficha do cliente → Equipe → Tráfego).</small></label>
+        ${HEADS.map(([k,l,vk,d])=>`<div class="field"><span>${l}</span>
+          <select class="select-in" name="h_${k}" ${ed?'':'disabled'}><option value="">— ninguém —</option>${(V.equipe||[]).map(x=>`<option value="${x.id}" ${x.id===c.heads[k]?'selected':''}>${esc(x.name)}</option>`).join('')}${!ed&&c.heads[k]?`<option selected>definido</option>`:''}</select>
+          <div class="vr-money" style="margin-top:6px"><span class="rs">R$</span><input class="input" type="number" min="0" step="10" name="v_${vk}" value="${c.valores[vk]}" ${ed?'':'disabled'}></div><small class="muted tiny">${d}</small></div>`).join('')}
+      </div>
+      <h3 class="small" style="margin:20px 0 4px">Prazos (contados a partir do mês planejado)</h3>
+      ${PRAZOS.map(([k,l,d])=>`<div class="vr-prazo"><div><b class="small">${l}</b><div class="muted tiny">${d}</div></div>
+        <label class="field"><span>Dia</span><input class="input" type="number" min="1" max="31" name="d_${k}" value="${c.prazos[k].dia}" ${ed?'':'disabled'}></label>
+        <label class="field"><span>Mês</span><select class="select-in" name="m_${k}" ${ed?'':'disabled'}>${MESES_REL.map(([v,t])=>`<option value="${v}" ${v===c.prazos[k].mes?'selected':''}>${t}</option>`).join('')}</select></label></div>`).join('')}
+      <h3 class="small" style="margin:20px 0 8px">Como fica no planejamento de ${PF.monthLabel(new Date(+comp.slice(0,4),+comp.slice(5)-1,1))}</h3>
+      <div class="vr-ex" id="vrEx"></div>
+      ${ed?'<div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn btn-primary"><i data-lucide="save"></i>Salvar variável</button></div>':''}
+    </form></div>`;
+}
+function bindVariavel(){
+  const f=document.getElementById('vrForm');if(!f)return;
+  const comp=ymAdd(new Date().toISOString().slice(0,7),2);
+  const read=()=>({valores:Object.fromEntries([...VALORES.map(([k])=>k),'trafego_total',...HEADS.map(h=>h[2])].map(k=>[k,Number(f.elements['v_'+k].value)])),
+    heads:Object.fromEntries(HEADS.map(([k])=>[k,f.elements['h_'+k].value])),
+    prazos:Object.fromEntries(PRAZOS.map(([k])=>[k,{dia:Number(f.elements['d_'+k].value),mes:Number(f.elements['m_'+k].value)}]))});
+  const ex=()=>{const c=read(),P=c.prazos;document.getElementById('vrEx').innerHTML=
+    `<div>Reuniões com os clientes<b>${dataRel(comp,P.reuniao_inicio)} a ${dataRel(comp,P.reuniao_fim)}</b></div>
+     <div>Copy entrega as copys<b>até ${dataRel(comp,P.copy_fim)}</b></div>
+     <div>Design entrega as artes<b>até ${dataRel(comp,P.design_fim)}</b></div>
+     <div>Máximo por pessoa da carteira<b>${brl(c.valores.reunioes+c.valores.copy+c.valores.design+c.valores.cancelamento)}</b></div>`;};
+  f.oninput=f.onchange=ex;ex();
+  f.onsubmit=async e=>{e.preventDefault();try{await PF.api('/api/variavel',{method:'PUT',body:read()});PF.toast('Variável salvo.','ok');}catch(x){PF.toast(x.message,'err');}};
+}
 async function render(){
-  let C=null;try{C=await PF.api('/api/catalog');}catch(e){PF.toast(e.message,'err');}
+  let C=null,V=null;
+  [C,V]=await Promise.all([PF.api('/api/catalog').catch(e=>{PF.toast(e.message,'err');return null;}),PF.api('/api/variavel?config=1').catch(()=>null)]);
   content.innerHTML=`
   <section class="grid g3 mb">${CARDS.map(([k,icon,color,title,desc,href])=>`${href?`<a class="card cad fade" href="${href}">`:`<div class="card cad soon fade" id="${k}">`}
     <div class="top"><div class="ico c-${color}"><i data-lucide="${icon}"></i></div>${href?'<i data-lucide="chevron-right" class="muted"></i>':PF.badge('Em breve','gray')}</div>
@@ -48,10 +103,12 @@ async function render(){
         <td class="small">${p.precos.length?p.precos.map(x=>`<div class="price">${esc(x.modalidade)}: ${x.implantacao?brl(x.implantacao)+' + ':''}${brl(x.mensal)}/mês</div>`).join(''):'Definido na proposta'}</td></tr>`).join('')}
     </tbody></table></div></details>
     <p class="muted tiny" style="margin-top:14px">Para incluir ou alterar serviços do catálogo, fale com o desenvolvedor.</p>`
-    :'<div class="empty"><i data-lucide="package-open"></i><div>Não foi possível carregar o catálogo.</div></div>'}</div>`;
-  PF.icons();
-  if(location.hash==='#produtos')document.getElementById('produtos').scrollIntoView({block:'start'});
-  if(location.hash==='#ponto')PF.toast('O Relógio ponto ainda está em construção.','ok');
+    :'<div class="empty"><i data-lucide="package-open"></i><div>Não foi possível carregar o catálogo.</div></div>'}</div>
+  ${V?variavelCard(V):''}`;
+  PF.icons();bindVariavel();
+  const alvo=location.hash.slice(1);
+  if(['produtos','variavel'].includes(alvo))document.getElementById(alvo)?.scrollIntoView({block:'start'});
+  if(alvo==='ponto')PF.toast('O Relógio ponto ainda está em construção.','ok');
 }
 window.addEventListener('hashchange',render);
 render();

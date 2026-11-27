@@ -6,7 +6,8 @@ import {AREA_KEYS,pageAllowed} from './lib/access';
 // Protege o sistema inteiro: sem login, páginas redirecionam para /login.html e APIs respondem 401.
 // O usuário logado é repassado às rotas pelos cabeçalhos x-pf-* (sempre recriados aqui, nunca aceitos do navegador).
 
-const PUBLIC_PATHS=new Set(['/login.html','/api/auth/login','/api/auth/logout','/api/publications/run','/api/ciclos/run','/api/ciclos/grade','/grade.html','/privacidade.html','/api/auth/forgot','/api/auth/reset','/redefinir-senha.html','/api/contracts/file','/api/contracts/data','/formulario.html','/api/leads/intake','/aprovacao.html','/api/tasks/cliente']);
+const PUBLIC_PATHS=new Set(['/login.html','/api/auth/login','/api/auth/logout','/api/publications/run','/api/ciclos/run','/api/ciclos/grade','/grade.html','/privacidade.html','/api/auth/forgot','/api/auth/reset','/redefinir-senha.html','/api/contracts/file','/api/contracts/data','/formulario.html','/api/leads/intake','/aprovacao.html','/api/tasks/cliente','/api/aprovacao']);
+const MUST_CHANGE_OPEN=new Set(['/trocar-senha.html','/api/auth/change-password','/api/auth/logout','/api/auth/me']);
 const PUBLIC_ASSET=/\.(js|css|svg|png|jpg|jpeg|webp|ico|woff2?)$/i;
 const IDENTITY_HEADERS=['x-pf-user-id','x-pf-user-email','x-pf-user-name','x-pf-admin','x-pf-access','x-pf-areas','x-pf-squads'];
 const ATTRIBUTION_COOKIE='pf-lead-attribution';
@@ -65,6 +66,11 @@ export async function proxy(req:NextRequest){
   headers.set('x-pf-access',encodeURIComponent(user.access));
   headers.set('x-pf-areas',user.areas.join(','));
   headers.set('x-pf-squads',user.squads.join(','));
+  // Senha provisória: antes de qualquer coisa, a pessoa cria a própria senha.
+  if(user.mustChange&&!MUST_CHANGE_OPEN.has(pathname)){
+    if(pathname.startsWith('/api/'))return withAttribution(req,NextResponse.json({error:'Crie a sua senha para continuar.',mustChange:true},{status:403}));
+    return withAttribution(req,NextResponse.redirect(new URL('/trocar-senha.html',req.url)));
+  }
   // Página de uma área que a pessoa não tem: volta para o Início.
   if(!pageAllowed(pathname,user.areas,user.admin))return withAttribution(req,NextResponse.redirect(new URL('/inicio.html?sem-acesso=1',req.url)));
   return nextWithAttribution(req,headers);
