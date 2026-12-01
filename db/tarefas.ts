@@ -60,9 +60,9 @@ export function taskCan(u:U,t:any){
   };
 }
 
-export async function logTask(taskId:string,u:{id:string;name:string}|null,action:string,o:{from?:string;to?:string;toUser?:string;reason?:string}={}){
-  await database().prepare('INSERT INTO task_history (id,task_id,action,from_stage,to_stage,to_user,reason,by_id,by_name,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
-    .bind(crypto.randomUUID(),taskId,action,o.from||'',o.to||'',o.toUser||'',(o.reason||'').slice(0,2000),u?.id||'',u?.name||'Cliente',Date.now()).run();
+export async function logTask(taskId:string,u:{id:string;name:string}|null,action:string,o:{from?:string;to?:string;toUser?:string;reason?:string;post?:string}={}){
+  await database().prepare('INSERT INTO task_history (id,task_id,action,from_stage,to_stage,to_user,reason,by_id,by_name,created_at,post_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(crypto.randomUUID(),taskId,action,o.from||'',o.to||'',o.toUser||'',(o.reason||'').slice(0,2000),u?.id||'',u?.name||'Cliente',Date.now(),o.post||null).run();
 }
 
 // Link https permitido para referências e entregas (Cloudinary ou link público). Imagens pequenas podem vir embutidas (sem Cloudinary).

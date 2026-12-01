@@ -1,6 +1,7 @@
 /* Prévia do post como aparece no Instagram / Facebook (feed, Reels e Stories).
    Usada na tela de aprovação do cliente e no painel da tarefa (atualiza enquanto o Copy escreve e o Design anexa a arte).
-   PFPrevia.html(item,{net,profiles,client,key})   item: {format,category,caption,art_text,media:{url,kind}}
+   PFPrevia.html(item,{net,profiles,client,key})   item: {format,category,paid,caption,art_text,media:{url,kind}}
+   net: instagram | facebook | linkedin · format: feed | carrossel_feed | stories | carrossel_story | reels | banner | arte_grafica | banner_site
    PFPrevia.bind(root)                             liga o play dos vídeos e o "mais" da legenda
    O CSS base usa :where() (peso zero): cada página pode ajustar tamanhos com seletores simples (.pv-phone{...}). */
 (function(){
@@ -48,6 +49,12 @@
     :where(.pv-side svg){width:26px;height:26px;stroke:#fff}
     :where(.pv-bar){display:flex;justify-content:space-around;border-top:1px solid #e5e5e5;margin:0 12px;padding:8px 0;color:#65676b;font-weight:600;font-size:13px}
     :where(.pv-bar span){display:flex;align-items:center;gap:6px}:where(.pv-bar svg){width:18px;height:18px;stroke:#65676b}
+    :where(.pv-media.pv-wide){aspect-ratio:16/6}
+    :where(.pv-dots){display:flex;justify-content:center;gap:4px;padding:8px 0 0}
+    :where(.pv-dots i){width:6px;height:6px;border-radius:50%;background:#c7c7c7}:where(.pv-dots i.on){background:#0095f6}
+    :where(.pv-count){position:absolute;top:10px;right:10px;background:#000a;color:#fff;border-radius:99px;padding:2px 8px;font-size:11px;font-weight:700;z-index:1}
+    :where(.pv-li){color:#666;font-size:12px;padding:6px 12px;border-bottom:1px solid #e5e5e5;margin:0 12px}
+    :where(.pv-plain){padding:0}:where(.pv-plain .pv-lbl){padding:10px 12px;font-size:12px;color:#737373;font-weight:600}
   `;document.head.appendChild(st);}
 
   function perfil(net,profiles,client){
@@ -67,24 +74,34 @@
     return `<span data-pv-short="${k}">${esc(t.slice(0,125).replace(/[\s.,;:!?]+$/,''))}… <button type="button" class="pv-more" data-pv-more="${k}">mais</button></span><span data-pv-full="${k}" hidden>${esc(t)}</span>`;
   }
   function html(i,{net='instagram',profiles,client='',key='0'}={}){
-    const p=perfil(net,profiles,client),cap=String(i.caption||'');
-    const anuncio=i.category==='campanha'||i.category==='video_campanha';
-    if(i.format==='stories'||i.format==='reels'){
-      const story=i.format==='stories';
+    const p=perfil(net==='linkedin'?'facebook':net,profiles,client),cap=String(i.caption||'');
+    const anuncio=i.paid!==undefined?!!i.paid:(i.category==='campanha'||i.category==='video_campanha');
+    const f=i.format||'feed',carrossel=f==='carrossel_feed'||f==='carrossel_story';
+    // Peças que não são post de rede (banner, arte impressa, banner de site): só a arte.
+    if(['banner','arte_grafica','banner_site'].includes(f))return `<div class="pv-phone pv-plain">${midia(i,f==='banner_site'?'pv-wide':'pv-feed')}<div class="pv-lbl">${f==='banner_site'?'Banner de site':f==='banner'?'Banner':'Arte gráfica'}</div></div>`;
+    if(f==='stories'||f==='carrossel_story'||f==='reels'){
+      const story=f!=='reels';
       return `<div class="pv-tall">${midia(i,'')}
-        ${story?'<div class="pv-bars"><span></span></div>':''}
+        ${story?(carrossel?'<div class="pv-bars" style="display:flex;gap:3px;background:none"><span style="flex:1;width:auto"></span><span style="flex:1;width:auto;background:#ffffff55"></span><span style="flex:1;width:auto;background:#ffffff55"></span></div>':'<div class="pv-bars"><span></span></div>'):''}
         <div class="pv-top" style="${story?'top:8px':''}">${avatar(p)}<b>${esc(net==='facebook'?p.name:p.user)}</b><span style="opacity:.8">${story?'agora':anuncio?'Patrocinado':'Reels'}</span></div>
         ${!story?`<div class="pv-side">${svg('heart')}${svg('comment')}${svg('send')}</div><div class="pv-bot"><b>${esc(p.user)}</b> ${esc(cap.slice(0,160))}${cap.length>160?'…':''}</div>`:''}
       </div>`;
     }
+    const media=carrossel?`<div style="position:relative">${midia(i,'pv-feed')}<span class="pv-count">1/3</span></div>`:midia(i,'pv-feed');
+    if(net==='linkedin')return `<div class="pv-phone">
+      <div class="pv-head">${avatar(p)}<div class="pv-who"><b>${esc(p.name)}</b><small>${anuncio?'Promovido':'Seguidores · agora'}</small></div><span style="color:#666;font-weight:800">···</span></div>
+      ${cap?`<div class="pv-fbtext">${legenda(cap,key)}</div>`:''}
+      ${media}
+      <div class="pv-bar"><span>${svg('like')}Gostei</span><span>${svg('comment')}Comentar</span><span>${svg('share')}Compartilhar</span></div></div>`;
     if(net==='facebook')return `<div class="pv-phone">
       <div class="pv-head">${avatar(p)}<div class="pv-who"><b>${esc(p.name)}</b><small>${anuncio?'Patrocinado':'Agora · Público'}</small></div><span style="color:#65676b;font-weight:800">···</span></div>
       ${cap?`<div class="pv-fbtext">${legenda(cap,key)}</div>`:''}
-      ${midia(i,'pv-feed')}
+      ${media}
       <div class="pv-bar"><span>${svg('like')}Curtir</span><span>${svg('comment')}Comentar</span><span>${svg('share')}Compartilhar</span></div></div>`;
     return `<div class="pv-phone">
       <div class="pv-head">${avatar(p,true)}<div class="pv-who"><b>${esc(p.user)}</b>${anuncio?'<small>Patrocinado</small>':''}</div><span style="font-weight:800">···</span></div>
-      ${midia(i,'pv-feed')}
+      ${media}
+      ${carrossel?'<div class="pv-dots"><i class="on"></i><i></i><i></i></div>':''}
       <div class="pv-actions">${svg('heart')}${svg('comment')}${svg('send')}<span class="pv-sp">${svg('save')}</span></div>
       ${cap?`<div class="pv-cap"><b>${esc(p.user)}</b> ${legenda(cap,key)}</div>`:'<div style="height:10px"></div>'}</div>`;
   }

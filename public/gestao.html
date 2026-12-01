@@ -132,20 +132,9 @@ async function lista(){
   load();
 }
 
-// ---------- INÍCIO DA GESTÃO: Esteira de produção | Carteira do mês ----------
+// ---------- INÍCIO DA GESTÃO: a esteira de produção (a carteira do mês saiu da tela inicial) ----------
 async function inicio(){
-  const root=content;
-  const u=PF.user&&PF.user.id?PF.user:await new Promise(r=>document.addEventListener('pf:me',e=>r(e.detail),{once:true}));
-  const gestor=u.admin||(u.areas||[]).includes('gestao');
-  let view=gestor?(sessionStorage.getItem('pf-gestao-inicio')||'esteira'):'esteira';
-  function show(){
-    root.innerHTML=`${gestor?`<div class="toggle mb">${[['esteira','Esteira de produção','square-kanban'],['carteira','Carteira do mês','calendar-range']].map(([k,l,i])=>`<button data-iv="${k}" class="${view===k?'on':''}"><i data-lucide="${i}" style="width:15px"></i> ${l}</button>`).join('')}</div>`:''}<div id="gView"></div>`;
-    PF.icons();
-    root.querySelectorAll('[data-iv]').forEach(b=>b.onclick=()=>{view=b.dataset.iv;sessionStorage.setItem('pf-gestao-inicio',view);show();});
-    content=root.querySelector('#gView');
-    if(view==='carteira')lista();else PF.Esteira.board(content,{line:'gestao'});
-  }
-  show();
+  PF.Esteira.board(content,{line:'gestao'});
 }
 
 // ---------- CLIENTE ----------

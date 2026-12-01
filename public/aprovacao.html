@@ -137,7 +137,7 @@
 const q=new URLSearchParams(location.search),lote=q.get('l')||'',single=q.get('t')||'';
 const app=document.getElementById('app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const FMT={feed:'Post no feed',stories:'Stories',reels:'Reels'},CAT={social:'Post',campanha:'Anúncio',video_organico:'Vídeo',video_campanha:'Vídeo de anúncio'};
+const FMT={feed:'Post no feed',carrossel_feed:'Carrossel',stories:'Stories',carrossel_story:'Carrossel de stories',reels:'Reels',banner:'Banner',arte_grafica:'Arte gráfica',banner_site:'Banner de site'},CAT={social:'Post',campanha:'Anúncio',video_organico:'Vídeo',video_campanha:'Vídeo de anúncio'};
 const ST={aguardando:'Aguardando sua resposta',aprovada:'Aprovado',ajustes:'Ajuste solicitado',reprovada:'Reprovado',producao:'Em ajuste pela equipe'};
 const fdt=d=>d?d.split('-').reverse().join('/'):'';
 const I={
@@ -166,7 +166,7 @@ function draw(){
   if(!pend&&!D.reviewing)return final();
   const i=it[cur],k=cur;
   if(!net[k])net[k]=i.channels==='facebook'?'facebook':'instagram';
-  const nets=i.channels==='ambos'&&!['stories','reels'].includes(i.format);
+  const nets=i.channels==='ambos'&&!['stories','carrossel_story','reels','banner','arte_grafica','banner_site'].includes(i.format);
   const ch=choice[k]||'';
   app.innerHTML=`
     <div class="intro"><h1>Olá! Seus conteúdos para aprovação</h1><p>${esc(D.client)} · veja como cada um vai ficar publicado e escolha <b>aprovar</b>, <b>pedir ajuste</b> ou <b>reprovar</b>.</p></div>

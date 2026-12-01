@@ -25,22 +25,74 @@
   .vr-ex div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px}
   .vr-ex b{display:block;font-size:15px;margin-top:2px}
   @media(max-width:900px){.vr-grid,.vr-ex{grid-template-columns:1fr 1fr}.vr-prazo{grid-template-columns:1fr 80px 1fr}}
+  /* Barra de cadastros no estilo da Gestão: grupos com botões (toggle) */
+  .cad-bar .filters{gap:10px 16px;flex-wrap:wrap;align-items:flex-end}
+  .cad-g{display:flex;flex-direction:column;gap:4px}
+  .cad-gl{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding-left:4px}
+  .cad-bar .toggle button{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+  .cad-bar .toggle .soon{font-size:9px;font-weight:500;opacity:.7}
+  .kpi.clickable{cursor:pointer}
+  .cad-frame{width:100%;height:calc(100vh - 120px);min-height:520px;border:0;display:block;background:transparent}
+  .cad-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+  .cad-groups .card a{display:flex;align-items:center;gap:10px;padding:9px 6px;border-radius:9px;font-size:13.5px}
+  .cad-groups .card a:hover{background:var(--panel-2)}
+  .cad-groups .card a small{display:block;color:var(--muted);font-size:11.5px}
+  .ct-doc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 22px;max-height:60vh;overflow:auto;font-size:13px;line-height:1.6}
+  .ct-doc p{margin:0 0 8px}.ct-doc h3{font-size:15px;margin:14px 0 8px;text-align:center}
 </style>
 </head>
 <body>
 <script>
 // Cadastros do sistema num só lugar. Vai crescendo aos poucos: o que ainda não existe aparece como "Em breve".
-const content=PF.shell({title:'Cadastros',subtitle:'Clientes, produtos e serviços, usuários, contratos, variável e mais.',crumbs:[['Cadastros']],search:false});
+const shellContent=PF.shell({title:'Cadastros',subtitle:'Tudo que é cadastro fica aqui: equipe, clientes, produtos, modelos e metas. As outras abas do menu são para trabalhar e consultar.',crumbs:[['Cadastros']],search:false});
+let content=shellContent;
 const esc=PF.esc;
-const CARDS=[
-  ['produtos','package','orange','Produtos e serviços','Catálogo compartilhado pelo site de contato e pelo Comercial.','#produtos'],
-  ['variavel','badge-dollar-sign','green','Variável','Valores e prazos das metas da equipe: reuniões, copy, design e cancelamento.','#variavel'],
-  ['clientes','contact','blue','Clientes','Ficha completa: contratos, serviços, equipe, documentos, histórico e cofre de senhas.','clientes.html'],
-  ['contratos','file-signature','purple','Contratos','Modelos de Gestão e Projetos, elaboração, envio e assinatura.','contratos.html'],
-  ['usuarios','user-cog','green','Usuários','Equipe, perfis de acesso, áreas liberadas e carteiras.','equipe.html'],
-  ['ponto','clock','yellow','Relógio ponto','Registro de entrada e saída da equipe.',null],
-];
 const brl=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+// ---------- Modelos de tarefa ----------
+const TFMT={feed:'Feed',carrossel_feed:'Carrossel feed',stories:'Story',carrossel_story:'Carrossel story',reels:'Reels',banner:'Banner',arte_grafica:'Arte gráfica',banner_site:'Banner de site'};
+const TCAT={social:'Social Media',video_organico:'Vídeo orgânico',campanha:'Campanha (tráfego)',video_campanha:'Vídeo de campanha',projeto:'Projeto'};
+const resumo=items=>items.map(i=>`${i.qty} ${i.label}${i.qty>1&&!/s$/i.test(i.label)?'s':''} (${TFMT[i.format]||i.format}) ${i.freq==='semana'?'por semana':'no mês'}`).join(' + ');
+const total=(items,w)=>items.reduce((a,i)=>a+(i.freq==='semana'?i.qty*w:i.qty),0);
+function modelosCard(M){
+  return `<div class="card mb" id="modelos"><div class="card-head"><div><h2>Modelos de tarefa</h2><p>Ao criar a tarefa do mês com um modelo, os posts já vêm criados na quantidade certa. O mês é contado em semanas (segundas-feiras): mês de 5 semanas gera mais posts que um de 4. Depois dá para criar mais posts ou excluir.</p></div>
+    ${M.canEdit?'<button class="btn btn-primary btn-sm" id="mdNew"><i data-lucide="plus"></i>Novo modelo</button>':PF.badge('Só a Gestão altera','gray')}</div>
+    ${M.templates.length?`<div class="table-wrap"><table class="tbl"><thead><tr><th>Modelo</th><th>Posts</th><th class="right">Mês de 4 semanas</th><th class="right">Mês de 5 semanas</th><th></th></tr></thead><tbody>
+      ${M.templates.map(t=>`<tr style="${t.active?'':'opacity:.5'}"><td><b class="small">${esc(t.name)}</b><div class="muted tiny">${TCAT[t.category]||t.category}${t.title?' · título: '+esc(t.title):''}${t.active?'':' · desativado'}</div></td>
+        <td class="small">${esc(resumo(t.items))}</td><td class="right"><b>${total(t.items,4)}</b></td><td class="right"><b>${total(t.items,5)}</b></td>
+        <td class="right">${M.canEdit?`<button class="btn btn-ghost btn-sm" data-md="${t.id}">Editar</button>`:''}</td></tr>`).join('')}</tbody></table></div>`
+    :'<div class="empty"><i data-lucide="layout-template"></i><div>Nenhum modelo ainda.</div></div>'}</div>`;
+}
+function editarModelo(t,M){
+  t=t?{...t,items:t.items.map(x=>({...x}))}:{name:'',category:'social',title:'PLANEJAMENTO MENSAL - {MES}',description:'',active:1,items:[{label:'Post',format:'feed',qty:2,freq:'semana'},{label:'Reels',format:'reels',qty:1,freq:'semana'}]};
+  const m=PF.modal(`<div class="modal-head"><h3>${t.id?'Editar modelo':'Novo modelo de tarefa'}</h3><button class="icon-btn" data-close><i data-lucide="x"></i></button></div>
+    <form class="stack" id="mf">
+      <label class="field"><span>Nome do modelo *</span><input class="input" name="name" value="${esc(t.name)}" required minlength="3" placeholder="Ex.: Social media · 2 posts + 1 Reels por semana"></label>
+      <div class="grid g2"><label class="field"><span>Categoria da tarefa</span><select class="select-in" name="category">${Object.entries(TCAT).map(([k,l])=>`<option value="${k}" ${k===t.category?'selected':''}>${l}</option>`).join('')}</select></label>
+        <label class="field"><span>Título da tarefa</span><input class="input" name="title" value="${esc(t.title)}" placeholder="PLANEJAMENTO MENSAL - {MES}"><small class="muted tiny">{MES} vira o nome do mês (DEZEMBRO).</small></label></div>
+      <label class="field"><span>Descrição padrão</span><textarea class="input" name="description">${esc(t.description)}</textarea></label>
+      <div class="field"><span>Posts que o modelo cria</span><div id="mdItems"></div><button type="button" class="link small" id="mdAdd" style="align-self:flex-start;margin-top:6px">+ outro tipo de post</button></div>
+      <p class="small" id="mdTot"></p>
+      ${t.id?`<label class="row small"><input type="checkbox" class="chk" name="active" ${t.active?'checked':''}>Modelo ativo (aparece na criação de tarefas)</label>`:''}
+      <div class="modal-foot">${t.id?'<button type="button" class="btn btn-ghost" id="mdDel" style="margin-right:auto"><i data-lucide="trash-2"></i>Apagar</button>':''}<button type="button" class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-primary">Salvar modelo</button></div>
+    </form>`,{wide:true});
+  const box=m.el.querySelector('#mdItems');
+  const draw=()=>{box.innerHTML=t.items.map((it,k)=>`<div class="row wrap" style="gap:8px;margin-bottom:6px">
+      <input class="input" data-k="${k}" data-p="label" value="${esc(it.label)}" placeholder="Nome (Post, Reels…)" style="width:130px">
+      <select class="select-in" data-k="${k}" data-p="format" style="width:160px">${Object.entries(TFMT).map(([f,l])=>`<option value="${f}" ${f===it.format?'selected':''}>${l}</option>`).join('')}</select>
+      <input class="input" type="number" min="0" max="31" data-k="${k}" data-p="qty" value="${it.qty}" style="width:70px">
+      <select class="select-in" data-k="${k}" data-p="freq" style="width:130px"><option value="semana" ${it.freq==='semana'?'selected':''}>por semana</option><option value="mes" ${it.freq==='mes'?'selected':''}>no mês</option></select>
+      <button type="button" class="icon-btn" data-rm="${k}" aria-label="Tirar"><i data-lucide="x"></i></button></div>`).join('');
+    PF.icons();
+    m.el.querySelector('#mdTot').innerHTML=`Mês de 4 semanas: <b>${total(t.items,4)} posts</b> · mês de 5 semanas: <b>${total(t.items,5)} posts</b>`;
+    box.querySelectorAll('[data-p]').forEach(x=>x.onchange=()=>{const it=t.items[+x.dataset.k];it[x.dataset.p]=x.dataset.p==='qty'?Math.max(0,+x.value||0):x.value;draw();});
+    box.querySelectorAll('[data-rm]').forEach(x=>x.onclick=()=>{t.items.splice(+x.dataset.rm,1);draw();});
+  };
+  draw();
+  m.el.querySelector('#mdAdd').onclick=()=>{t.items.push({label:'Story',format:'stories',qty:1,freq:'semana'});draw();};
+  const del=m.el.querySelector('#mdDel');if(del)del.onclick=async()=>{if(!await PF.confirm('Apagar este modelo? As tarefas já criadas continuam.',{ok:'Apagar',danger:true}))return;try{await PF.api('/api/modelos',{method:'DELETE',body:{id:t.id}});m.close();PF.toast('Modelo apagado.','ok');render();}catch(e){PF.toast(e.message,'err');}};
+  m.el.querySelector('#mf').onsubmit=async e=>{e.preventDefault();const f=e.target.elements;
+    try{await PF.api('/api/modelos',{method:'PUT',body:{id:t.id,name:f.name.value,category:f.category.value,title:f.title.value,description:f.description.value,active:f.active?f.active.checked:true,items:t.items}});m.close();PF.toast('Modelo salvo.','ok');render();}catch(x){PF.toast(x.message,'err');}};
+}
 // ---------- Variável: prazos relativos ao mês planejado ----------
 const MESES_REL=[[-2,'2 meses antes do planejado'],[-1,'1 mês antes do planejado'],[0,'no mês planejado']];
 const PRAZOS=[['reuniao_inicio','Reuniões de planejamento: início','Primeiro dia para a reunião com o cliente.'],['reuniao_fim','Reuniões de planejamento: fim','Último dia para a reunião (consultora/gestor).'],
@@ -85,30 +137,118 @@ function bindVariavel(){
   f.oninput=f.onchange=ex;ex();
   f.onsubmit=async e=>{e.preventDefault();try{await PF.api('/api/variavel',{method:'PUT',body:read()});PF.toast('Variável salvo.','ok');}catch(x){PF.toast(x.message,'err');}};
 }
-async function render(){
-  let C=null,V=null;
-  [C,V]=await Promise.all([PF.api('/api/catalog').catch(e=>{PF.toast(e.message,'err');return null;}),PF.api('/api/variavel?config=1').catch(()=>null)]);
-  content.innerHTML=`
-  <section class="grid g3 mb">${CARDS.map(([k,icon,color,title,desc,href])=>`${href?`<a class="card cad fade" href="${href}">`:`<div class="card cad soon fade" id="${k}">`}
-    <div class="top"><div class="ico c-${color}"><i data-lucide="${icon}"></i></div>${href?'<i data-lucide="chevron-right" class="muted"></i>':PF.badge('Em breve','gray')}</div>
-    <b>${title}</b><p>${desc}</p>${href?'</a>':'</div>'}`).join('')}</section>
-  <div class="card mb" id="produtos"><div class="card-head"><div><h2>Produtos e serviços</h2><p>É a lista que aparece para escolher no Comercial (lead e proposta) e no site. Os valores da proposta são definidos em cada oportunidade.</p></div></div>
+// ---------- Hub de cadastros: grupos à esquerda, o cadastro escolhido à direita (sem sair da página) ----------
+// kind: native = feito aqui · frame = a tela do cadastro embutida (modo cadastro) · soon = em construção
+const SECOES=[
+  ['Empresa e equipe',[
+    ['usuarios','user-cog','Usuários','Equipe, perfis de acesso, áreas liberadas e carteiras.','equipe','frame','equipe.html'],
+    ['carteiras','layers','Carteiras','Hoje a carteira é marcada no cadastro de cada usuário e de cada cliente.','equipe','soon'],
+    ['ponto','clock','Relógio ponto','Registro de entrada e saída da equipe.','equipe','soon']]],
+  ['Clientes',[
+    ['clientes','contact','Clientes','Cadastro completo: dados, contatos, equipe interna, serviços, documentos e cofre.','clientes','frame','clientes.html']]],
+  ['Comercial',[
+    ['produtos','package','Produtos e serviços','Catálogo do site de contato e do Comercial, com os planos de Gestão.','','native'],
+    ['contratos','file-signature','Modelos de contrato','O texto de cada modelo (Gestão, Website, E-commerce).','contratos','native']]],
+  ['Operação',[
+    ['modelos','layout-template','Modelos de tarefa','A tarefa do mês já nasce com os posts (ex.: 2 posts + 1 Reels por semana).',['gestao','trafego'],'native'],
+    ['etapas','git-branch','Etapas','Briefing → Copy → Revisão → Design → Aprovações.','','native'],
+    ['formatos','shapes','Formatos e canais','Feed, carrossel, story, reels, banner… e onde publicar.','','native'],
+    ['tags','tag','Tags','Etiquetas dos posts (Agendado, Urgente…).','','soon']]],
+  ['Resultados',[
+    ['variavel','badge-dollar-sign','Variável','Valores e prazos das metas da equipe.','','native']]],
+];
+let ME=null,areas=null;
+const pode=it=>!it[4]||areas===true||[].concat(it[4]).some(x=>(areas||[]).includes(x));
+const itens=()=>SECOES.flatMap(([g,l])=>l.map(it=>[...it,g])).filter(pode);
+function navHtml(cur){
+  return `<div class="card mb cad-bar"><div class="filters" style="margin:0">
+    <div class="cad-g"><span class="cad-gl">Cadastros</span><div class="toggle"><button data-go="" class="${cur?'':'on'}"><i data-lucide="layout-grid" style="width:14px"></i> Todos</button></div></div>
+    ${SECOES.map(([g,l])=>{const v=l.filter(pode);return v.length?`<div class="cad-g"><span class="cad-gl">${g}</span><div class="toggle">${v.map(it=>`<button data-go="${it[0]}" class="${cur===it[0]?'on':''}" title="${esc(it[3])}"><i data-lucide="${it[1]}" style="width:14px"></i> ${it[2]}${it[5]==='soon'?' <span class="soon">breve</span>':''}</button>`).join('')}</div></div>`:'';}).join('')}
+  </div></div>`;
+}
+// Números do topo (como na Gestão). Carrega uma vez; cada cartão abre o cadastro.
+let STATS=null;
+async function stats(){
+  if(STATS)return STATS;
+  const ok=k=>itens().some(x=>x[0]===k);
+  const [u,c,m,p]=await Promise.all([ok('usuarios')?PF.api('/api/users').catch(()=>null):null,ok('clientes')?PF.api('/api/clients').catch(()=>null):null,
+    ok('modelos')?PF.api('/api/modelos').catch(()=>null):null,PF.api('/api/catalog').catch(()=>null)]);
+  STATS=[u&&{icon:'users',color:'orange',value:String(u.users.filter(x=>x.active).length),label:'Usuários ativos',click:'usuarios'},
+    c&&{icon:'contact',color:'blue',value:String(c.clients.filter(x=>x.status==='ativo').length),label:'Clientes ativos',click:'clientes'},
+    m&&{icon:'layout-template',color:'purple',value:String(m.templates.length),label:'Modelos de tarefa',click:'modelos'},
+    p&&{icon:'package',color:'green',value:String(Object.values(p.catalog||{}).reduce((a,l)=>a+l.length,0)),label:'Produtos e serviços',click:'produtos'}].filter(Boolean);
+  return STATS;
+}
+function inicio(el){
+  el.innerHTML=`<div class="cad-groups">${SECOES.map(([g,l])=>{const v=l.filter(pode);return v.length?`<div class="card"><h3 class="small" style="margin:0 0 6px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;font-size:11px">${g}</h3>
+    ${v.map(it=>`<a href="#${it[0]}"><span class="ico sm c-orange"><i data-lucide="${it[1]}"></i></span><div><b>${it[2]}</b>${it[5]==='soon'?' '+PF.badge('Em breve','gray'):''}<small>${it[3]}</small></div></a>`).join('')}</div>`:'';}).join('')}</div>`;
+}
+// Texto do modelo de contrato: #T título, **negrito**.
+const md=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+async function secContratos(el){
+  let D;try{D=await PF.api('/api/contracts/modelos');}catch(e){el.innerHTML=`<div class="card empty"><div>${esc(e.message)}</div></div>`;return;}
+  let cur=D.modelos[0].key;
+  const draw=()=>{const m=D.modelos.find(x=>x.key===cur);
+    el.innerHTML=`<div class="card"><div class="card-head"><div><h2>Modelos de contrato</h2><p>O texto que vai no contrato. Os campos com ____ são preenchidos com os dados do cliente quando o contrato é gerado (em Clientes → Contratos).</p></div></div>
+      <div class="toggle mb">${D.modelos.map(x=>`<button data-m="${x.key}" class="${x.key===cur?'on':''}">${esc(x.nome)}</button>`).join('')}</div>
+      ${cur==='gestao'?`<p class="small" style="margin:0 0 10px">Planos de Gestão: ${D.planos.map(p=>PF.badge(p,'purple')).join(' ')}</p>`:''}
+      <div class="ct-doc">${m.texto.map(t=>/^#T /.test(t)?`<h3>${md(t.slice(3))}</h3>`:`<p>${md(t.replace(/^#\w? ?/,''))}</p>`).join('')}</div>
+      <p class="muted tiny" style="margin-top:10px">Para mudar cláusulas ou criar um modelo novo, fale com o desenvolvedor (a edição do texto por aqui é o próximo passo).</p></div>`;
+    PF.icons();el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{cur=b.dataset.m;draw();});};
+  draw();
+}
+function secEtapas(el){
+  const E=[['Briefing','Gestor define tema, objetivo e direcionamento de cada post.'],['Copy','Escreve a legenda e o texto da imagem de cada post.'],['Revisão da copy','Aprova a copy ou devolve para o Copy.'],['Videomaker','Captação e edição (só em tarefas de vídeo).'],['Design','Cria a arte ou o vídeo final de cada post.'],['Aprovação interna','Gestor da carteira aprova ou devolve, com motivo.'],['Aprovação do cliente','O cliente aprova, pede ajuste ou reprova cada post pelo link.'],['Aprovada','Pronto para publicar (Gestão) ou subir na campanha (Tráfego).']];
+  el.innerHTML=`<div class="card"><div class="card-head"><div><h2>Etapas (fluxo de trabalho)</h2><p>O mesmo fluxo para Gestão e Tráfego. A tarefa anda com as setas ‹ › no rodapé; voltar pede o motivo.</p></div>${PF.badge('Fixo no sistema','gray')}</div>
+    ${E.map(([n,d],i)=>`<div class="li"><span class="ico sm c-orange"><b style="font-size:12px">${i+1}</b></span><div class="t"><b>${n}</b><span>${d}</span></div></div>`).join('')}</div>`;
+}
+function secFormatos(el){
+  el.innerHTML=`<div class="grid g2"><div class="card"><div class="card-head"><h2>Formatos de post</h2>${PF.badge('Fixo no sistema','gray')}</div>
+    ${Object.entries(TFMT).map(([k,l])=>`<div class="li"><div class="t"><b>${l}</b><span>${{feed:'4:5 · 1080×1350',carrossel_feed:'4:5 · várias imagens',stories:'9:16 · 1080×1920',carrossel_story:'9:16 · sequência',reels:'9:16 · vídeo',banner:'Peça avulsa',arte_grafica:'Material impresso ou digital',banner_site:'16:6 · 1920×720'}[k]}</span></div></div>`).join('')}</div>
+    <div class="card"><div class="card-head"><h2>Canais</h2>${PF.badge('Fixo no sistema','gray')}</div>
+    ${[['Facebook','Publica e agenda pelo sistema (conecte em Configurações → Redes sociais)'],['Instagram','Publica e agenda pelo sistema'],['LinkedIn','Marcar como publicado (sem integração ainda)'],['Google Meu Negócio','Marcar como publicado (sem integração ainda)'],['Site','Marcar como publicado'],['Meta Ads','Campanha paga: o tráfego sobe no gerenciador']].map(([n,d])=>`<div class="li"><div class="t"><b>${n}</b><span>${d}</span></div></div>`).join('')}</div></div>`;
+}
+function secSoon(el,it){el.innerHTML=`<div class="card empty"><i data-lucide="${it[1]}"></i><div><b>${it[2]}</b><br><span class="tiny">${it[3]}<br>Em construção.</span></div></div>`;}
+async function secProdutos(el){
+  const C=await PF.api('/api/catalog').catch(e=>{PF.toast(e.message,'err');return null;});
+  el.innerHTML=`<div class="card mb" id="produtos"><div class="card-head"><div><h2>Produtos e serviços</h2><p>É a lista que aparece para escolher no Comercial (lead e proposta) e no site. Os valores da proposta são definidos em cada oportunidade.</p></div></div>
     ${C?`<div class="grid g3">${[['gestao','Gestão e tráfego','purple'],['projeto','Sites, e-commerce e branding','blue'],['outro','Outros serviços','orange']].map(([key,title,color])=>`
       <section class="card flat"><b>${title}</b><div class="row wrap" style="gap:8px;margin-top:10px">${(C.catalog[key]||[]).map(n=>PF.badge(n,color)).join('')}</div></section>`).join('')}</div>
-    <details class="card flat" style="margin-top:14px"><summary class="small" style="cursor:pointer;font-weight:600">Modelos de contrato de Gestão (detalhes e preços)</summary>
-    <h3 class="small" style="margin:12px 0 8px">Planos disponíveis</h3>
+    <h3 class="small" style="margin:16px 0 8px">Planos de Gestão</h3>
     <div class="table-wrap"><table class="tbl"><thead><tr><th>Plano</th><th>Inclui</th><th>Investimento mínimo em anúncios</th><th>Implantação / mensalidade</th></tr></thead><tbody>
       ${C.plans.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td class="small">${[p.trafego&&'Tráfego pago',p.social&&'Social media'].filter(Boolean).join(' + ')||'—'}</td>
         <td class="small">${p.investMin?brl(p.investMin)+'/mês':'—'}</td>
         <td class="small">${p.precos.length?p.precos.map(x=>`<div class="price">${esc(x.modalidade)}: ${x.implantacao?brl(x.implantacao)+' + ':''}${brl(x.mensal)}/mês</div>`).join(''):'Definido na proposta'}</td></tr>`).join('')}
-    </tbody></table></div></details>
+    </tbody></table></div>
     <p class="muted tiny" style="margin-top:14px">Para incluir ou alterar serviços do catálogo, fale com o desenvolvedor.</p>`
-    :'<div class="empty"><i data-lucide="package-open"></i><div>Não foi possível carregar o catálogo.</div></div>'}</div>
-  ${V?variavelCard(V):''}`;
-  PF.icons();bindVariavel();
-  const alvo=location.hash.slice(1);
-  if(['produtos','variavel'].includes(alvo))document.getElementById(alvo)?.scrollIntoView({block:'start'});
-  if(alvo==='ponto')PF.toast('O Relógio ponto ainda está em construção.','ok');
+    :'<div class="empty"><i data-lucide="package-open"></i><div>Não foi possível carregar o catálogo.</div></div>'}</div>`;
+}
+async function secModelos(el){
+  const M=await PF.api('/api/modelos?todos=1').catch(e=>{PF.toast(e.message,'err');return null;});
+  el.innerHTML=M?modelosCard(M):'';PF.icons();
+  if(M){const nb=document.getElementById('mdNew');if(nb)nb.onclick=()=>editarModelo(null,M);document.querySelectorAll('[data-md]').forEach(b=>b.onclick=()=>editarModelo(M.templates.find(x=>x.id===b.dataset.md),M));}
+}
+async function secVariavel(el){
+  const V=await PF.api('/api/variavel?config=1').catch(()=>null);
+  el.innerHTML=V?variavelCard(V):'<div class="card empty"><div>Não foi possível carregar o variável.</div></div>';PF.icons();bindVariavel();
+}
+async function render(){
+  if(!ME){ME=PF.user&&PF.user.id?PF.user:await new Promise(r=>document.addEventListener('pf:me',e=>r(e.detail),{once:true}));areas=ME.admin?true:(ME.areas||[]);}
+  const [key,arg]=decodeURIComponent(location.hash.slice(1)).split('/');
+  const it=itens().find(x=>x[0]===key);
+  const K=await stats();
+  shellContent.innerHTML=`${K.length?`<section class="grid g4 mb">${K.map(k=>PF.kpi({...k,active:it&&it[0]===k.click})).join('')}</section>`:''}${navHtml(it?it[0]:'')}<div id="cadPane" style="min-width:0"></div>`;
+  const el=content=shellContent.querySelector('#cadPane');
+  shellContent.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.go;});
+  shellContent.querySelectorAll('[data-kpi]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.kpi;});
+  // menu lateral do sistema: marca o item certo
+  document.querySelectorAll('#sidebar .sub a').forEach(a=>{const h=a.getAttribute('href');if(h.startsWith('cadastros.html'))a.classList.toggle('active',h==='cadastros.html'+(it?'#'+it[0]:''));});
+  if(!it)inicio(el);
+  else if(it[5]==='frame')el.innerHTML=`<iframe class="cad-frame" title="${esc(it[2])}" src="${it[6]}?embed=1&cad=1${arg?'&id='+encodeURIComponent(arg):''}"></iframe>`;
+  else if(it[5]==='soon')secSoon(el,it);
+  else await ({produtos:secProdutos,contratos:secContratos,modelos:secModelos,etapas:secEtapas,formatos:secFormatos,variavel:secVariavel})[it[0]](el);
+  PF.icons();
+  if(location.hash==='#ponto')PF.toast('O Relógio ponto ainda está em construção.','ok');
 }
 window.addEventListener('hashchange',render);
 render();

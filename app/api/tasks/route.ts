@@ -1,12 +1,11 @@
 import {database} from '../../../db/raw';
 import {currentUser,sameOrigin} from '../../../lib/auth';
 import {logEvent} from '../../../db/clientes';
-import {mailReady,sendMail} from '../../../lib/mail';
-import {sha256} from '../../../lib/session';
-import {siteOrigin} from '../../../db/social';
-import {CATEGORIES,CHANNELS,FORMATS,LINE_CATEGORIES,STAGE_LABEL,STAGE_ROLE,canCreateTasks,canSeeTasks,cleanUrl,lineOf,logTask,taskCan,visibilitySql,type U} from '../../../db/tarefas';
-import {taskApproved} from '../../../db/ciclos';
+import {CATEGORIES,CHANNELS,FORMATS,LINE_CATEGORIES,STAGES,STAGE_LABEL,isTaskManager,STAGE_ROLE,canCreateTasks,canSeeTasks,cleanUrl,lineOf,logTask,taskCan,visibilitySql,type U} from '../../../db/tarefas';
 import {clientProfiles} from '../../../db/aprovacao';
+import {cleanItems,expand,parseItems} from '../../../db/modelos';
+import {isMonth} from '../../../db/ciclos';
+import {ensurePosts,parseList,parseObj,postDecision} from '../../../db/posts';
 const isDate=(v:any)=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v);
 
 const json=(d:any,s=200)=>Response.json(d,{status:s,headers:{'Cache-Control':'no-store'}});
@@ -39,10 +38,19 @@ export async function GET(req:Request){
   if(id){
     const t=await loadTask(u!,id);
     if(!t)return json({error:'Tarefa não encontrada (ou fora da sua carteira).'},404);
+    await ensurePosts(id);
+    const posts=(await db.prepare(`SELECT p.*,
+        (SELECT url FROM task_versions v WHERE v.post_id=p.id ORDER BY version DESC LIMIT 1) AS last_url,
+        (SELECT kind FROM task_versions v WHERE v.post_id=p.id ORDER BY version DESC LIMIT 1) AS last_kind,
+        (SELECT COUNT(*) FROM task_versions v WHERE v.post_id=p.id) AS versions,
+        (SELECT COUNT(*) FROM task_comments m WHERE m.post_id=p.id) AS comments,
+        (SELECT CASE WHEN SUM(pt.status IN ('failed','unconfirmed'))>0 THEN 'failed' WHEN SUM(pt.status IN ('queued','processing','publishing'))>0 THEN 'scheduled' WHEN SUM(pt.status='published')>0 THEN 'published' END
+          FROM publications pb JOIN publication_targets pt ON pt.publication_id=pb.id WHERE pb.post_id=p.id AND pt.status<>'cancelled') AS pub_status
+      FROM task_posts p WHERE p.task_id=? ORDER BY p.position,p.created_at`).bind(id).all()).results as any[];
     const [refs,versions,comments,history,team,meeting]=await Promise.all([
       db.prepare('SELECT * FROM task_refs WHERE task_id=? ORDER BY created_at').bind(id).all(),
       db.prepare('SELECT * FROM task_versions WHERE task_id=? ORDER BY version DESC').bind(id).all(),
-      db.prepare('SELECT * FROM task_comments WHERE task_id=? ORDER BY created_at').bind(id).all(),
+      db.prepare('SELECT * FROM task_comments WHERE task_id=? AND post_id IS NULL ORDER BY created_at').bind(id).all(),
       db.prepare('SELECT * FROM task_history WHERE task_id=? ORDER BY created_at DESC').bind(id).all(),
       db.prepare('SELECT t.role,t.user_id,u.name FROM client_team t LEFT JOIN users u ON u.id=t.user_id WHERE t.client_id=?').bind(t.client_id).all(),
       t.meeting_id?db.prepare('SELECT id,title,date FROM meetings WHERE id=?').bind(t.meeting_id).first():null,
@@ -53,6 +61,7 @@ export async function GET(req:Request){
     return json({task:{...task,shared:!!share_hash,responsible_name:await personName(t.responsible_id),assignee_name:await personName(t.assignee_id)},
       refs:refs.results,versions:versions.results,comments:(comments.results as any[]).map(c=>({...c,mentions:JSON.parse(c.mentions||'[]')})),
       history:history.results,team:team.results,meeting,can:taskCan(u!,t),stageLabel:STAGE_LABEL,
+      posts:posts.map(x=>({...x,channels:parseList(x.channels),tags:parseList(x.tags),pub_manual:parseObj(x.pub_manual)})),
       profiles:await clientProfiles(t.client_id),publications:pubs.map(p=>({...p,targets:targets.filter(x=>x.publication_id===p.id)}))});
   }
   // Lista com filtros combináveis
@@ -82,6 +91,8 @@ export async function GET(req:Request){
       (SELECT kind FROM task_versions v WHERE v.task_id=t.id ORDER BY version DESC LIMIT 1) AS last_kind,
       (SELECT COUNT(*) FROM task_versions v WHERE v.task_id=t.id) AS versions,
       (SELECT COUNT(*) FROM task_comments m WHERE m.task_id=t.id) AS comments,
+      (SELECT COUNT(*) FROM task_posts p WHERE p.task_id=t.id AND p.approval<>'cancelado') AS posts,
+      (SELECT COUNT(*) FROM task_posts p WHERE p.task_id=t.id AND p.approval='aprovado') AS posts_ok,
       (SELECT reason FROM task_history h WHERE h.task_id=t.id AND h.action='ajuste' ORDER BY created_at DESC LIMIT 1) AS last_adjust,
       (SELECT CASE WHEN SUM(pt.status IN ('failed','unconfirmed'))>0 THEN 'failed' WHEN SUM(pt.status IN ('queued','processing','publishing'))>0 THEN 'scheduled' WHEN SUM(pt.status='published')>0 THEN 'published' END
         FROM publications p JOIN publication_targets pt ON pt.publication_id=p.id WHERE p.task_id=t.id AND pt.status<>'cancelled') AS pub_status,
@@ -108,7 +119,20 @@ export async function POST(req:Request){
   await db.prepare(`INSERT INTO tasks (id,client_id,meeting_id,title,description,strategy,responsible_id,assignee_id,due_date,category,format,channels,stage,created_by,created_at,updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'gestao',?,?,?)`).bind(id,client.id,p.meeting_id||null,title,s(p.description,6000),s(p.strategy,6000),s(p.responsible_id,60)||u.id,s(p.responsible_id,60)||u.id,
     /^\d{4}-\d{2}-\d{2}$/.test(p.due_date||'')?p.due_date:'',category,FORMATS.includes(p.format)?p.format:'feed',CHANNELS.includes(p.channels)?p.channels:'ambos',u.id,now,now).run();
-  await logTask(id,u,'criada',{to:'gestao'});
+  const fmt=FORMATS.includes(p.format)?p.format:'feed',ch=p.channels==='instagram'?['instagram']:p.channels==='facebook'?['facebook']:['instagram','facebook'];
+  const paid=lineOf(category)==='trafego'?1:0;
+  // Modelo de tarefa: os posts do mês já nascem criados (quantidade × semanas), com a data de veiculação espalhada.
+  let posts:{title:string;format:string;publish_at:string}[]=[];
+  if(p.template_id&&isMonth(p.month)){
+    const tpl:any=await db.prepare('SELECT items FROM task_templates WHERE id=?').bind(String(p.template_id)).first();
+    if(!tpl)return json({error:'Modelo de tarefa não encontrado.'},400);
+    const items=Array.isArray(p.items)?cleanItems(p.items):parseItems(tpl.items);
+    posts=expand(items,p.month,Math.max(1,Math.min(6,Number(p.weeks)||4))).slice(0,60);
+  }
+  if(!posts.length)posts=[{title,format:fmt,publish_at:''}];
+  await db.batch(posts.map((x,i)=>db.prepare('INSERT INTO task_posts (id,task_id,position,title,format,channels,paid,publish_at,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(crypto.randomUUID(),id,i,x.title,x.format,JSON.stringify(ch),paid,x.publish_at,u.id,now+i,now+i)));
+  await logTask(id,u,'criada',{to:'gestao',reason:posts.length>1?`${posts.length} posts criados pelo modelo`:''});
   await logEvent(client.id,'sistema',`Tarefa criada: ${title}`,'',u);
   return json({id});
 }
@@ -121,6 +145,8 @@ export async function PATCH(req:Request){
   const t=await loadTask(u!,p.id);
   if(!t)return json({error:'Tarefa não encontrada (ou fora da sua carteira).'},404);
   const can=taskCan(u!,t);
+  await ensurePosts(t.id);
+  const posts=async()=>(await db.prepare(`SELECT p.*,(SELECT COUNT(*) FROM task_versions v WHERE v.post_id=p.id) AS versions FROM task_posts p WHERE p.task_id=? AND p.approval<>'cancelado' ORDER BY p.position`).bind(t.id).all()).results as any[];
   const move=async(to:string,action:string,assignee:string,reason='')=>{
     const r=await db.prepare('UPDATE tasks SET stage=?,assignee_id=?,updated_at=? WHERE id=? AND stage=?').bind(to,assignee,now,t.id,t.stage).run();
     if(!r.meta.changes)throw Error('A tarefa mudou de etapa enquanto você editava. Atualize a página.');
@@ -151,25 +177,20 @@ export async function PATCH(req:Request){
       await db.prepare(`UPDATE tasks SET ${sets.join(',')},updated_at=? WHERE id=?`).bind(...args,now,t.id).run();
       return json({ok:true,savedAt:now});
     }
-    // Envios: validam o que JÁ está salvo no servidor.
+    // Avançar etapa: só confere QUEM pode avançar. Não trava por post incompleto ou sem arte
+    // (ex.: 8 posts na tarefa, 4 prontos → avança igual; os outros seguem sendo feitos).
     case 'send':{
       const to=p.to;
       if(to==='copy'){
         if(!can.sendCopy)return denied('Só a Gestão envia para o Copy.');
-        const faltam=[!t.title&&'título',!(t.description||t.strategy)&&'descrição ou direcionamento',!t.due_date&&'prazo'].filter(Boolean);
-        if(faltam.length)return json({error:'Preencha e salve: '+faltam.join(', ')+'.'},400);
       }else if(to==='rev_copy'){
         if(!can.sendRevCopy)return denied('Só o Copy envia para a revisão da copy.');
-        const video=String(t.category).startsWith('video');
-        const faltam=video?[!t.script&&'roteiro'].filter(Boolean):[!t.art_text&&'texto da arte',!t.caption&&t.format!=='stories'&&'legenda'].filter(Boolean);
-        if(faltam.length)return json({error:'Preencha e salve: '+faltam.join(' e ')+'.'},400);
       }else if(to==='video'){
         if(!can.sendVideo)return denied('Só a revisão da copy envia para o Videomaker.');
       }else if(to==='design'){
         if(!can.sendDesign)return denied('Só a revisão da copy ou o Videomaker enviam para o Design.');
       }else if(to==='revisao'){
         if(!can.sendReview)return denied('Só o Design ou o Videomaker enviam para a aprovação interna.');
-        if(!await db.prepare('SELECT id FROM task_versions WHERE task_id=?').bind(t.id).first())return json({error:'Anexe a arte ou o vídeo antes de enviar para a Revisão.'},400);
       }else return json({error:'Etapa inválida.'},400);
       const assignee=s(p.assignee_id,60)||await defaultAssignee(t.client_id,to);
       await move(to,'enviada',assignee);
@@ -184,48 +205,36 @@ export async function PATCH(req:Request){
       await move(p.target,'ajuste',s(p.assignee_id,60)||await defaultAssignee(t.client_id,p.target),reason);
       return json({ok:true});
     }
-    // Liberar para o cliente: gera o link de aprovação (só entrega + legenda + mensagem) e, se pedido, envia por email.
-    case 'share':{
-      if(!can.share)return denied('Só a Revisão libera para o cliente.');
-      if(!await db.prepare('SELECT id FROM task_versions WHERE task_id=?').bind(t.id).first())return json({error:'Não há entrega para mostrar ao cliente.'},400);
-      const message=s(p.message,2000);
-      const token=Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('');
-      const url=`${siteOrigin}/aprovacao.html?t=${token}`;
-      if(p.via==='email'){
-        const to=s(p.to,200).toLowerCase();
-        if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to))return json({error:'Informe o email do cliente.'},400);
-        if(!mailReady())return json({error:'O envio de emails ainda não está configurado na Vercel.'},503);
-        const ok=await sendMail({to,subject:`Para aprovação: ${t.title} | Periférica`,text:`${message||'Olá! Segue o material para sua aprovação.'}\n\nVeja e aprove por aqui: ${url}\n\nPeriférica`});
-        if(!ok)return json({error:'O email não saiu. Confira o servidor de email.'},502);
-      }
-      await db.prepare("UPDATE tasks SET stage='cliente',client_status='aguardando',client_message=?,client_feedback='',share_hash=?,share_expires=?,updated_at=? WHERE id=?")
-        .bind(message,await sha256(token),now+30*86400000,now,t.id).run();
-      await logTask(t.id,u,'liberada',{from:t.stage,to:'cliente',toUser:t.client_contact||t.client_name,reason:p.via==='email'?'Enviada por email':p.via==='whatsapp'?'Enviada por WhatsApp':'Link gerado'});
-      return json({url,phone:t.client_phone||''});
+    // (O envio ao cliente agora é por lote de posts: /api/tasks/lote.)
+    // Voltar etapa pelo rodapé (‹). Avançar usa o 'send' (mesmas validações). Voltar pede o motivo.
+    case 'back':{
+      const order=(STAGES as readonly string[]).filter(x=>x!=='video'||String(t.category).startsWith('video'));
+      const i=order.indexOf(t.stage),j=order.indexOf(String(p.to||''));
+      if(i<=0||j<0||j>=i)return json({error:'Escolha uma etapa anterior.'},400);
+      const g=isTaskManager(u!,t.category)||u!.admin||u!.areas.includes('revisao');
+      const dono:Record<string,boolean>={copy:can.sendRevCopy,rev_copy:can.sendDesign,video:can.sendDesign,design:can.sendReview,revisao:can.adjust,cliente:can.clientResult};
+      if(!g&&!dono[t.stage])return denied('Você não pode voltar esta tarefa de etapa.');
+      const reason=s(p.reason,2000);if(reason.length<3)return json({error:'Conte o motivo de voltar a etapa.'},400);
+      if(t.stage==='cliente')await db.prepare("UPDATE task_posts SET approval='',updated_at=? WHERE task_id=? AND approval='aguardando'").bind(now,t.id).run();
+      await move(order[j],'ajuste',s(p.assignee_id,60)||await defaultAssignee(t.client_id,order[j]),reason);
+      return json({ok:true});
     }
     // Retorno do cliente registrado pela equipe (quando ele responde por fora do link).
     case 'client_result':{
       if(!can.clientResult)return denied();
-      if(p.result==='aprovada'){
-        await db.prepare("UPDATE tasks SET stage='aprovada',client_status='aprovada',updated_at=? WHERE id=?").bind(now,t.id).run();
-        await logTask(t.id,u,'aprovada',{from:'cliente',to:'aprovada',reason:s(p.feedback,2000)});
-        await taskApproved(t.id);
-      }else{
-        const fb=s(p.feedback,2000);if(fb.length<3)return json({error:'Escreva o que o cliente pediu.'},400);
-        const st=p.result==='reprovada'?'reprovada':'ajustes';
-        await db.prepare("UPDATE tasks SET stage='revisao',client_status=?,client_feedback=?,updated_at=? WHERE id=?").bind(st,fb,now,t.id).run();
-        await logTask(t.id,u,st==='reprovada'?'cliente_reprovou':'cliente_ajustes',{from:'cliente',to:'revisao',reason:fb});
-      }
+      const fb=s(p.feedback,2000);
+      if(p.result!=='aprovada'&&fb.length<3)return json({error:'Escreva o que o cliente pediu.'},400);
+      const wait=(await posts()).filter(x=>x.approval==='aguardando');
+      if(!wait.length)return json({error:'Nenhum post está aguardando o cliente.'},409);
+      const dec=p.result==='aprovada'?'aprovar':p.result==='reprovada'?'reprovar':'ajustes';
+      for(const x of wait){const r=await postDecision(x.id,dec,fb,'registrado pela equipe',u,true);if('error' in r)return json({error:r.error},r.status);}
       return json({ok:true});
     }
     case 'approve_manual':{
       if(!can.approveManual)return denied('Só o gestor ou a revisão aprovam manualmente.');
-      if(!await db.prepare('SELECT id FROM task_versions WHERE task_id=?').bind(t.id).first())return json({error:'Anexe a arte ou o vídeo antes de aprovar.'},400);
-      const note=s(p.reason,2000);
-      const r=await db.prepare("UPDATE tasks SET stage='aprovada',client_status='aprovada',updated_at=? WHERE id=? AND stage IN ('revisao','cliente')").bind(now,t.id).run();
-      if(!r.meta.changes)return json({error:'A tarefa mudou de etapa. Atualize a página.'},409);
-      await logTask(t.id,u,'aprovada',{from:t.stage,to:'aprovada',reason:'Aprovada manualmente (sem o link do cliente)'+(note?': '+note:'')});
-      await taskApproved(t.id);
+      const all=await posts();
+      const note='Aprovado manualmente (sem o link do cliente)'+(s(p.reason,2000)?': '+s(p.reason,2000):'');
+      for(const x of all.filter(x=>x.approval!=='aprovado'))await postDecision(x.id,'aprovar',note,'manual',u,true);
       return json({ok:true});
     }
     // Liberar na grade do mês: o cliente vê e aprova pela grade (Gestão → Ciclo do mês), sem link individual.
@@ -235,6 +244,7 @@ export async function PATCH(req:Request){
       if(!await db.prepare('SELECT id FROM task_versions WHERE task_id=?').bind(t.id).first())return json({error:'Não há entrega para mostrar ao cliente.'},400);
       const r=await db.prepare("UPDATE tasks SET stage='cliente',client_status='aguardando',client_feedback='',updated_at=? WHERE id=? AND stage IN ('revisao','cliente')").bind(now,t.id).run();
       if(!r.meta.changes)return json({error:'A tarefa mudou de etapa. Atualize a página.'},409);
+      await db.prepare("UPDATE task_posts SET approval='aguardando',approval_note='',updated_at=? WHERE task_id=? AND approval IN ('','ajustes','reprovado') AND EXISTS (SELECT 1 FROM task_versions v WHERE v.post_id=task_posts.id)").bind(now,t.id).run();
       await logTask(t.id,u,'liberada',{from:t.stage,to:'cliente',toUser:t.client_contact||t.client_name,reason:'Liberada na grade do mês'});
       return json({ok:true});
     }
@@ -243,7 +253,8 @@ export async function PATCH(req:Request){
       // @menções: só pessoas que têm acesso a alguma etapa das tarefas
       const people=(await db.prepare('SELECT id,name,access,areas FROM users WHERE active=1').all()).results as any[];
       const mentions=people.filter(pp=>(pp.access==='Administrador'||/"(gestao|trafego|copy|design|revisao)"/.test(pp.areas))&&body.toLowerCase().includes('@'+String(pp.name).toLowerCase())).map(pp=>pp.id);
-      await db.prepare('INSERT INTO task_comments (id,task_id,author_id,author_name,body,mentions,created_at) VALUES (?,?,?,?,?,?,?)').bind(crypto.randomUUID(),t.id,u!.id,u!.name,body,JSON.stringify(mentions),now).run();
+      const postId=p.post_id&&await db.prepare('SELECT id FROM task_posts WHERE id=? AND task_id=?').bind(p.post_id,t.id).first()?String(p.post_id):null;
+      await db.prepare('INSERT INTO task_comments (id,task_id,author_id,author_name,body,mentions,created_at,post_id) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),t.id,u!.id,u!.name,body,JSON.stringify(mentions),now,postId).run();
       await db.prepare('UPDATE tasks SET updated_at=? WHERE id=?').bind(now,t.id).run();
       return json({ok:true,mentions:mentions.length});
     }
@@ -262,9 +273,11 @@ export async function PATCH(req:Request){
     case 'version_add':{
       if(!can.addVersion)return denied('Só o Design anexa entregas, na etapa de Design.');
       const url=cleanUrl(p.url);if(!url)return json({error:'Envie a arte/vídeo ou use um link https://.'},400);
-      const n:any=await db.prepare('SELECT COALESCE(MAX(version),0)+1 AS n FROM task_versions WHERE task_id=?').bind(t.id).first();
-      await db.prepare('INSERT INTO task_versions (id,task_id,version,url,kind,note,created_by,created_at) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),t.id,n.n,url,p.kind==='video'?'video':'image',s(p.note,500),u!.name,now).run();
-      await logTask(t.id,u,'versao',{reason:`Versão ${n.n} anexada`});
+      const all=await posts(),post=all.find(x=>x.id===p.post_id)||all[0];
+      if(!post)return json({error:'Crie um post antes de anexar a arte.'},400);
+      const n:any=await db.prepare('SELECT COALESCE(MAX(version),0)+1 AS n FROM task_versions WHERE post_id=?').bind(post.id).first();
+      await db.prepare('INSERT INTO task_versions (id,task_id,version,url,kind,note,created_by,created_at,post_id) VALUES (?,?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),t.id,n.n,url,p.kind==='video'?'video':'image',s(p.note,500),u!.name,now,post.id).run();
+      await logTask(t.id,u,'versao',{reason:`${post.title}: versão ${n.n} anexada`,post:post.id});
       return json({ok:true,version:n.n});
     }
     default:return json({error:'Ação inválida.'},400);

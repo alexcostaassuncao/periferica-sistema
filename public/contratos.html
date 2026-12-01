@@ -28,7 +28,7 @@
 </head>
 <body>
 <script>
-const content=PF.shell({title:'Contratos',subtitle:'Modelos, elaboração, assinatura e acompanhamento.',crumbs:[['Clientes'],['Contratos']],search:'Buscar cliente ou contrato...',
+const content=PF.shell({title:'Contratos',subtitle:'Gerar, enviar e acompanhar os contratos dos clientes. Os modelos ficam em Cadastros.',crumbs:[['Clientes'],['Contratos']],search:'Buscar cliente ou contrato...',
   actions:`<button class="btn btn-primary" id="newC"><i data-lucide="plus"></i>Novo contrato</button>`});
 const ST={dados:['Aguardando dados','orange'],elab:['Em elaboração','blue'],aguard:['Aguardando assinatura','yellow'],assin:['Assinado','green'],canc:['Cancelado / Não concluído','gray']};
 let D={contracts:[],readyLeads:[],owners:[]},tab='all',q='',kindF=sessionStorage.getItem('pf-ct-kind')||'';
@@ -80,7 +80,7 @@ function render(){
   <section class="grid g2 mb">
     ${[['g','Gestão','users','purple','Contratos para serviços recorrentes de marketing, como gestão de redes sociais, conteúdo, tráfego e presença digital.'],['p','Projetos','laptop','orange','Contratos para implementação de projetos como websites, e-commerce, identidade visual e outros.']].map(([k,t,i,c,d])=>`
     <div class="card type ${k} fade" data-kind="${t}" style="cursor:pointer;${kindF===t?'outline:2px solid var(--orange)':''}" title="Filtrar contratos de ${t}"><div><div class="ico c-${c}"><i data-lucide="${i}"></i></div><h2>${t}</h2><p>${d}</p></div>
-      <ul><small>Principais modelos:</small>${PF.contractModels[t].map(m=>`<li><i data-lucide="file-text"></i>${m}</li>`).join('')}</ul></div>`).join('')}
+      <ul><small>Modelos de contrato:</small><li><i data-lucide="file-text"></i>${PF.contractModels[t].length} modelos</li><li><a class="link small" href="cadastros.html#contratos" onclick="event.stopPropagation()">Ver em Cadastros → Modelos de contrato</a></li></ul></div>`).join('')}
   </section>
   <div class="card mb">
     <div class="card-head"><h2>Contratos</h2><div class="toggle">${[['','Todos'],['Gestão','Contratos Gestão'],['Projetos','Contratos Projetos']].map(([k,l])=>`<button data-k="${k}" class="${kindF===k?'on':''}">${l}<span class="count">${D.contracts.filter(c=>!k||c.kind===k).length}</span></button>`).join('')}</div></div>

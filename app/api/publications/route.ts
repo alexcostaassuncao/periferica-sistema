@@ -64,12 +64,18 @@ export async function POST(req:Request){
     const missing=networks.filter(n=>!accounts.some(a=>a.network===n));
     if(missing.length)throw Error('Conecte '+missing.map(n=>n==='facebook'?'a Página do Facebook':'o Instagram').join(' e ')+' deste cliente em Configurações → Redes sociais.');
     // Publicação de uma entrega aprovada (fila de Publicações): só tarefas aprovadas do mesmo cliente.
-    const taskId=p.taskId?String(p.taskId):null;
-    if(taskId&&!await db.prepare("SELECT id FROM tasks WHERE id=? AND client_id=? AND stage='aprovada'").bind(taskId,client.id).first())throw Error('A entrega escolhida não está aprovada para este cliente.');
+    // Post de uma tarefa: só posts aprovados (o post pode estar aprovado antes dos outros posts da mesma tarefa).
+    const postId=p.postId?String(p.postId):null;
+    let taskId=p.taskId?String(p.taskId):null;
+    if(postId){
+      const post:any=await db.prepare("SELECT p.task_id FROM task_posts p JOIN tasks t ON t.id=p.task_id WHERE p.id=? AND t.client_id=? AND p.approval='aprovado'").bind(postId,client.id).first();
+      if(!post)throw Error('Este post ainda não foi aprovado.');
+      taskId=post.task_id;
+    }else if(taskId&&!await db.prepare("SELECT id FROM tasks WHERE id=? AND client_id=? AND stage='aprovada'").bind(taskId,client.id).first())throw Error('A entrega escolhida não está aprovada para este cliente.');
     const id=crypto.randomUUID(),now=Date.now();
     await db.batch([
-      db.prepare('INSERT INTO publications (id,client_id,title,caption,format,media,due_at,created_by,created_at,updated_at,task_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-        .bind(id,client.id,String(p.title||'').slice(0,140),caption,format,JSON.stringify(media),dueAt,user.name||user.email,now,now,taskId),
+      db.prepare('INSERT INTO publications (id,client_id,title,caption,format,media,due_at,created_by,created_at,updated_at,task_id,post_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+        .bind(id,client.id,String(p.title||'').slice(0,140),caption,format,JSON.stringify(media),dueAt,user.name||user.email,now,now,taskId,postId),
       ...accounts.map(a=>db.prepare("INSERT INTO publication_targets (id,publication_id,account_id,network,status,updated_at) VALUES (?,?,?,?,'queued',?)").bind(crypto.randomUUID(),id,a.id,a.network,now)),
     ]);
     if(p.mode==='now')await processPublication(id);

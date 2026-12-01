@@ -34,7 +34,7 @@ const PRODUCAO=['copy','design','revisao'];
 const PAGE_AREA:Record<string,string|string[]>={
   '/comercial.html':'comercial','/contratos.html':'contratos','/clientes.html':'clientes','/onboarding.html':'onboarding',
   '/gestao.html':['gestao',...PRODUCAO],'/revisao.html':['gestao',...PRODUCAO],'/copy.html':['gestao',...PRODUCAO],'/design.html':['gestao',...PRODUCAO],
-  '/publicacoes.html':'publicacoes','/trafego.html':['trafego',...PRODUCAO],'/projetos.html':'projetos','/financeiro.html':'financeiro','/equipe.html':'equipe',
+  '/publicacoes.html':'publicacoes','/trafego.html':['trafego',...PRODUCAO],'/projetos.html':'projetos','/financeiro.html':'financeiro',
   '/agenda.html':'agenda','/configuracoes.html':'configuracoes','/portal.html':'configuracoes',
 };
 

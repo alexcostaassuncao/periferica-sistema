@@ -346,3 +346,56 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px}
   .me div{display:none}
   .cal .ev span{display:none}
 }
+
+/* =========================================================
+   TEMA CLARO — liga/desliga no botão de sol/lua do topo (vale para o sistema todo, fica salvo no navegador).
+   As páginas do cliente (aprovação, grade, login) continuam no tema escuro.
+   ========================================================= */
+html[data-theme="light"]{
+  --bg:#f3f5f8;--shell:#ffffff;--panel:#ffffff;--panel-2:#f8f9fb;--panel-3:#eef1f5;
+  --line:#e2e6ec;--line-2:#d3d9e1;
+  --text:#141a22;--soft:#333d4b;--muted:#5d6876;--dim:#8a94a2;
+  --orange-soft:rgba(255,88,11,.11);--purple-soft:rgba(139,92,246,.12);--blue-soft:rgba(30,144,255,.12);
+  --green:#0d9a68;--green-soft:rgba(13,154,104,.12);--pink:#e11d48;--pink-soft:rgba(225,29,72,.1);
+  --yellow:#b07c06;--yellow-soft:rgba(214,153,10,.14);--lilac:#7c5cdb;--up:#0d9a68;
+  color-scheme:light;
+}
+html[data-theme="light"] .card{background:var(--panel);box-shadow:0 1px 2px rgba(16,24,40,.05)}
+html[data-theme="light"] .b-gray,html[data-theme="light"] .tabs .count,html[data-theme="light"] .col-head .n{background:#e9edf2;color:#3b4553}
+html[data-theme="light"] .bar{background:#e6eaf0}
+html[data-theme="light"] .avatar{background:#64748b}
+html[data-theme="light"] .overlay{background:rgba(15,23,42,.35)}
+html[data-theme="light"] .modal,html[data-theme="light"] .avisos,html[data-theme="light"] .toast{box-shadow:0 20px 50px rgba(15,23,42,.18)}
+html[data-theme="light"] input,html[data-theme="light"] select,html[data-theme="light"] textarea{color-scheme:light!important}
+html[data-theme="light"] .select-in{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%235d6876' stroke-width='2'%3E%3Cpath d='m3 5 4 4 4-4'/%3E%3C/svg%3E")}
+/* textos que eram brancos sobre fundo escuro */
+html[data-theme="light"] .btn-ghost:hover,html[data-theme="light"] .icon-btn:hover,html[data-theme="light"] .tk-pop button:hover,html[data-theme="light"] .pe-pop button:hover,
+html[data-theme="light"] .pe-head .pe-title,html[data-theme="light"] .tk-stage,html[data-theme="light"] .tk-arrow,html[data-theme="light"] .pe-fab span.c,
+html[data-theme="light"] .pe-nav button,html[data-theme="light"] .falt li b,html[data-theme="light"] .tk-vers button.on,html[data-theme="light"] .pe-tag{color:var(--text)}
+html[data-theme="light"] [style*="color:#fff"]:not([style*="background"]){color:var(--text)!important}
+html[data-theme="light"] .pe{background:var(--bg)!important}
+html[data-theme="light"] .pe-pv-nets button.on{border-color:var(--text)}
+/* botão do tema */
+.theme-btn{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:var(--muted);border:1px solid var(--line-2);background:var(--panel)}
+.theme-btn:hover{color:var(--text);border-color:var(--orange)}
+.theme-btn .lucide{width:18px;height:18px}
+html[data-theme="light"] .nav a:not(.active),html[data-theme="light"] .nav .grp,html[data-theme="light"] .bell,html[data-theme="light"] .kpi-label,html[data-theme="light"] .select{color:var(--text)}
+html[data-theme="light"] .c-gray{background:#eef1f5}
+html[data-theme="light"] .tbl tbody tr:hover{background:rgba(15,23,42,.03)}
+html[data-theme="light"] .b-purple{background:rgba(139,92,246,.13);color:#6d43d9}
+html[data-theme="light"] .b-blue{background:rgba(30,144,255,.12);color:#1667c4}
+html[data-theme="light"] .b-green{background:rgba(13,154,104,.12);color:#0b7d55}
+html[data-theme="light"] .b-orange{background:rgba(255,88,11,.12);color:#c2410c}
+html[data-theme="light"] .b-yellow{background:rgba(214,153,10,.15);color:#8a6100}
+html[data-theme="light"] .b-red,html[data-theme="light"] .b-pink{background:rgba(225,29,72,.1);color:#be123c}
+html[data-theme="light"] .pe-fmt i,html[data-theme="light"] .pe-desc{color:var(--text)}
+
+/* Divisórias: colunas das tabelas e abas separadas por uma linha fina (nos dois temas). */
+.tbl th+th,.tbl td+td{border-left:1px solid var(--line)}
+.tbl thead th{background:var(--panel-2)}
+table.tbl{border:1px solid var(--line);border-radius:10px;border-collapse:separate;border-spacing:0;overflow:hidden}
+.tbl thead th:first-child{border-top-left-radius:10px}.tbl thead th:last-child{border-top-right-radius:10px}
+.tabs button+button,.tabs a+a{position:relative}
+.tabs button+button::before,.tabs a+a::before{content:"";position:absolute;left:-3px;top:30%;height:40%;width:1px;background:var(--line-2)}
+html[data-theme="light"] .tbl thead th{background:#f4f6f9}
+.filters span>.select-in{width:100%;min-width:0;text-overflow:ellipsis}

@@ -54,8 +54,10 @@
     const key='pf-esteira-'+line;
     let f={client:'',squad:'',person:'',tipo:'',mine:!manager,q:''};
     try{f={...f,...JSON.parse(sessionStorage.getItem(key)||'{}')};}catch{}
-    let all=[],sel=new Set(),open=new Set();
+    let all=[],sel=new Set(),open=new Set(),team=null;
     async function load(){
+      // Equipe inteira para o filtro por pessoa (não só quem já tem tarefa).
+      if(!team)team=await PF.api('/api/people').then(d=>d.people.map(x=>[x.id,x.name])).catch(()=>[]);
       el.innerHTML='<div class="card empty"><i data-lucide="loader"></i><div>Carregando a esteira…</div></div>';PF.icons();
       try{all=(await PF.api(`/api/tasks?line=${line}&recent=1`)).tasks;}catch(e){PF.toast(e.message,'err');all=[];}
       sel=new Set([...sel].filter(id=>all.some(t=>t.id===id&&t.stage==='revisao')));
@@ -78,7 +80,7 @@
         ${t.last_url&&['revisao','cliente','aprovada'].includes(t.stage)?(t.last_kind==='video'?'<div class="thumb"><i data-lucide="film"></i></div>':`<img class="thumb" src="${esc(t.last_url)}" alt="" loading="lazy">`):''}
         <b>${esc(t.title)}</b>
         <div class="meta">${PF.chip(t.client_name||'')}<span>${esc(t.client_name)}</span>${t.squad?`<span>· ${esc(t.squad)}</span>`:''}</div>
-        <div class="meta">${vid?'<i data-lucide="clapperboard" style="width:13px"></i>':'<i data-lucide="image" style="width:13px"></i>'}<span>${esc(PF.taskMeta.FMT[t.format]||t.format)}</span>
+        <div class="meta">${vid?'<i data-lucide="clapperboard" style="width:13px"></i>':'<i data-lucide="image" style="width:13px"></i>'}<span>${t.posts>1?`${t.posts} posts${t.posts_ok?` · ${t.posts_ok} aprov.`:''}`:esc(PF.taskMeta.FMT[t.format]||t.format)}</span>
           ${t.due_date&&t.stage!=='aprovada'?`<span style="color:${late?'var(--pink)':'inherit'}"><i data-lucide="calendar" style="width:12px;vertical-align:-2px"></i> ${fdt(t.due_date)}</span>`:''}
           ${t.stage==='cliente'?`<span>${dias?`há ${dias} dia(s)`:'enviado hoje'}</span>`:''}
           <span style="margin-left:auto">${t.assignee_name?PF.avatar(t.assignee_name):''}</span></div>
@@ -90,7 +92,7 @@
     function draw(){
       const list=all.filter(passa);
       const clients=[...new Map(all.map(t=>[t.client_id,t.client_name])).entries()].sort((a,b)=>String(a[1]).localeCompare(String(b[1])));
-      const people=[...new Map(all.filter(t=>t.assignee_id).map(t=>[t.assignee_id,t.assignee_name])).entries()];
+      const people=[...new Map([...(team||[]),...all.filter(t=>t.assignee_id).map(t=>[t.assignee_id,t.assignee_name])]).entries()].sort((a,b)=>String(a[1]).localeCompare(String(b[1])));
       const showVideo=f.tipo!=='post'&&(f.tipo==='video'||list.some(t=>String(t.category).startsWith('video')));
       const cols=COLS.filter(c=>(c[0]!=='video'||showVideo)&&(c[0]!=='publicacao'||line==='gestao'));
       const late=list.filter(t=>t.due_date&&t.due_date<hoje()&&!['cliente','aprovada'].includes(t.stage)).length;
@@ -104,10 +106,10 @@
         ${PF.kpi({icon:'hourglass',color:'yellow',value:String(list.filter(t=>t.stage==='cliente').length),label:'Com o cliente'})}
       </section>
       <div class="card mb"><div class="filters" style="margin:0">
-        <input class="input" id="esQ" placeholder="Buscar conteúdo ou cliente" value="${esc(f.q)}" style="max-width:220px">
-        ${PF.select('esC','Cliente',[['','Cliente: todos'],...clients])}
+        <input class="input" id="esQ" placeholder="Buscar conteúdo" value="${esc(f.q)}" style="max-width:200px">
+        <span style="display:block;flex:none;width:190px">${PF.select('esC','Cliente',[['','Cliente: todos'],...clients])}</span>
         ${PF.select('esS','Carteira',[['','Carteira: todas'],['C1','C1'],['C2','C2'],['C3','C3'],['C4','C4']])}
-        ${PF.select('esP','Responsável',[['','Com: todos'],['-','Sem responsável'],...people])}
+        <span style="display:block;flex:none;width:210px" title="Tarefas em que a pessoa é quem está executando agora ou a responsável">${PF.select('esP','Pessoa',[['','Pessoa: todas'],['-','Sem responsável'],...people])}</span>
         <div class="toggle">${[['','Tudo'],['post','Posts'],['video','Vídeos']].map(([k,l])=>`<button data-tipo="${k}" class="${f.tipo===k?'on':''}">${l}</button>`).join('')}</div>
         <label class="row small"><input type="checkbox" class="chk" id="esM" ${f.mine?'checked':''}>Só as minhas</label>
         <a class="link small" href="#" id="esClr">Limpar</a>
@@ -177,7 +179,9 @@
       const win=via==='whatsapp'?window.open('about:blank','_blank'):null;
       m.el.querySelectorAll('[data-via]').forEach(b=>b.disabled=true);
       try{
-        const r=await PF.api('/api/tasks/lote',{method:'POST',body:{task_ids:tasks.map(t=>t.id),via,message,to:m.el.querySelector('#em').value}});
+        // Itens marcados com post:true são POSTS (escolhidos dentro da tarefa); os outros são tarefas inteiras (todos os posts com arte).
+        const ids=tasks.some(t=>t.post)?{post_ids:tasks.map(t=>t.id)}:{task_ids:tasks.map(t=>t.id)};
+        const r=await PF.api('/api/tasks/lote',{method:'POST',body:{...ids,via,message,to:m.el.querySelector('#em').value}});
         if(win){const fone=(r.phone||'').replace(/\D/g,'');win.location.href=`https://wa.me/${fone?(fone.length<=11?'55'+fone:fone):''}?text=${encodeURIComponent(message+'\n\n'+r.url)}`;}
         m.close();
         if(via==='link'){try{await navigator.clipboard.writeText(r.url);}catch{}await PF.prompt('Link de aprovação (já copiado):',{title:'Link para o cliente',value:r.url,readonly:true,ok:'Fechar',cancel:''});}

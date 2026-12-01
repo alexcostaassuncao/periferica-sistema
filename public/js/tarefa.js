@@ -41,10 +41,6 @@
 
   // ---------- estilos do painel ----------
   if(!document.getElementById('tk-css')){const st=document.createElement('style');st.id='tk-css';st.textContent=`
-    .tk-steps{display:flex;gap:4px;margin:10px 0 14px;flex-wrap:wrap}
-    .tk-steps span{flex:1;min-width:70px;text-align:center;font-size:11px;padding:6px 4px;border-radius:7px;background:var(--panel);color:var(--muted);border:1px solid var(--line)}
-    .tk-steps span.done{color:var(--green);border-color:rgba(31,213,154,.35)}
-    .tk-steps span.now{background:var(--orange);color:#fff;border-color:var(--orange);font-weight:700}
     .tk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.tk-grid .full{grid-column:1/-1}
     .tk-ro{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-size:13px;white-space:pre-wrap;line-height:1.5;min-height:38px}
     .tk-refs{display:flex;flex-wrap:wrap;gap:8px}
@@ -62,7 +58,14 @@
     .tk-alert{border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:12px;border:1px solid}
     .tk-alert.adj{background:rgba(244,63,94,.1);border-color:rgba(244,63,94,.4)}
     .tk-alert.cli{background:rgba(255,88,11,.1);border-color:rgba(255,88,11,.4)}
-    .tk-foot{position:sticky;bottom:-22px;background:var(--panel-2);border-top:1px solid var(--line);margin:18px -22px -22px;padding:12px 22px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+    .tk-foot{position:sticky;bottom:-22px;background:var(--panel-2);border-top:1px solid var(--line);margin:18px -22px -22px;padding:10px 22px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+    .tk-nav{display:flex;align-items:center;gap:6px;margin-right:auto;flex-wrap:wrap}
+    .tk-arrow{width:32px;height:32px;border-radius:50%;border:1px solid var(--line-2);display:grid;place-items:center;color:#fff;background:var(--panel)}
+    .tk-arrow:hover:not(:disabled){border-color:var(--orange);background:var(--orange-soft)}.tk-arrow:disabled{opacity:.3;cursor:not-allowed}
+    .tk-stage{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 5px;border-radius:99px;border:1px solid var(--line-2);background:var(--panel);text-align:left;color:#fff}
+    .tk-stage:hover{border-color:var(--orange)}
+    .tk-stage small,.tk-due small{display:block;font-size:10.5px;color:var(--muted);line-height:1.1}.tk-stage b{font-size:13px}
+    .tk-due{padding-left:12px;margin-left:4px;border-left:1px solid var(--line);font-size:12.5px}
     .tk-com{border-left:2px solid var(--line-2);padding:4px 10px;margin-bottom:10px;font-size:13px}
     .tk-com b{font-size:12.5px}.tk-com small{color:var(--muted);font-size:11px}
     .tk-com .mention{color:var(--orange);font-weight:600}
@@ -79,6 +82,9 @@
     .tk-pub{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
     .tk-lock{text-align:center;padding:26px 16px;border:1px dashed var(--line-2);border-radius:14px}
     .tk-lock .lucide{width:28px;height:28px;color:var(--muted)}
+    .tk-pop{position:fixed;z-index:80;background:var(--panel-2);border:1px solid var(--line-2);border-radius:10px;box-shadow:0 20px 50px #000a;padding:6px;min-width:220px}
+    .tk-pop button{display:flex;gap:9px;align-items:center;width:100%;text-align:left;padding:8px 10px;border-radius:7px;font-size:13px;color:var(--soft)}
+    .tk-pop button:hover{background:var(--panel);color:#fff}.tk-pop hr{border:0;border-top:1px solid var(--line);margin:4px 0}.tk-pop .lucide{width:15px;height:15px}
     @media(max-width:1000px){.tk-body{grid-template-columns:minmax(0,1fr)}.tk-side{display:none}.tk-only-small{display:inline-flex}}
     @media(max-width:760px){.tk-grid,.tk-prev{grid-template-columns:1fr}}`;document.head.appendChild(st);}
 
@@ -106,36 +112,30 @@
       catch(e){PF.toast(e.message,'err');return false;}
     }
     function draw(){
-      // Etapas do topo; em social media a última é a Publicação (agendada ou publicada).
-      const t=T(),c=C(),organico=!['campanha','video_campanha','projeto'].includes(t.category);
-      const steps=[...STAGES.filter(s=>s[0]!=='video'||String(t.category).startsWith('video')),...(organico?[['publicacao','Publicação']]:[])];
-      const published=D.publications.some(x=>x.targets.some(g=>g.status==='published'));
-      const idx=t.stage==='aprovada'&&D.publications.some(x=>x.targets.some(g=>g.status!=='cancelled'))?(published?steps.length:steps.length-1):steps.findIndex(s=>s[0]===t.stage);
+      const t=T();
       const lastAdj=D.history.find(h=>h.action==='ajuste');
-      const tabs=[['detalhes','Detalhes'],['briefing','Briefing'],['conteudo','Conteúdo do post'],['entrega','Entrega'+(D.versions.length?` (v${D.versions[0].version})`:'')],['publicacao','Publicação'+(D.publications.length?' ✓':'')],['previa','Prévia'],['comentarios',`Comentários (${D.comments.length})`],['historico','Histórico']];
+      const ativos=D.posts.filter(x=>x.approval!=='cancelado');
+      const tabs=[['detalhes','Detalhes'],['posts',`Posts (${ativos.length})`],['midias',`Mídias (${D.versions.length})`],['comentarios',`Comentários (${D.comments.length})`],['historico','Histórico']];
       if(!tabs.some(x=>x[0]===tab))tab='detalhes';
       m.el.innerHTML=`
         <div class="modal-head"><div style="min-width:0">
           <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" data-close><i data-lucide="arrow-left"></i>Voltar</button>${PF.taskStage(t.stage)}<span class="muted small">${esc(t.client_name)}</span></div>
           <h3 style="margin-top:8px">${esc(t.title)}</h3>
-          <p class="muted small">${CAT[t.category]} · ${FMT[t.format]} · ${CH[t.channels]}${t.due_date?' · prazo '+t.due_date.split('-').reverse().join('/'):''}${t.assignee_name?' · com '+esc(t.assignee_name):''}</p></div>
+          <p class="muted small">${CAT[t.category]} · ${D.posts.filter(x=>x.approval!=='cancelado').length} post(s)${t.due_date?' · prazo '+t.due_date.split('-').reverse().join('/'):''}${t.assignee_name?' · com '+esc(t.assignee_name):''}</p></div>
           <button class="icon-btn" data-close title="Fechar"><i data-lucide="x"></i></button></div>
-        <div class="tk-steps">${steps.map(([k,l],i)=>`<span class="${i<idx?'done':i===idx?'now':''}">${l}</span>`).join('')}</div>
-        ${['ajustes','reprovada'].includes(t.client_status)&&t.stage==='revisao'?`<div class="tk-alert cli"><b>${t.client_status==='reprovada'?'O cliente reprovou':'O cliente pediu ajustes'}:</b> ${esc(t.client_feedback)}<div class="tiny" style="margin-top:4px">Devolva para quem corrige (Copy, Design ou Videomaker) em "Reprovar / pedir ajuste".</div></div>`:''}
+        ${['ajustes','reprovada'].includes(t.client_status)&&t.stage==='revisao'?`<div class="tk-alert cli"><b>${t.client_status==='reprovada'?'O cliente reprovou':'O cliente pediu ajustes'}:</b> ${esc(t.client_feedback)}<div class="tiny" style="margin-top:4px">Use a seta ‹ no rodapé para voltar a tarefa para quem corrige (Copy, Design ou Videomaker).</div></div>`:''}
         ${lastAdj&&['copy','rev_copy','video','design'].includes(t.stage)&&lastAdj.to_stage===t.stage?`<div class="tk-alert adj"><b>Ajuste pedido por ${esc(lastAdj.by_name)}:</b> ${esc(lastAdj.reason)}</div>`:''}
-        <div class="tk-body"><div style="min-width:0">
-        <div class="tabs">${tabs.map(([k,l])=>`<button data-tab="${k}" class="${k===tab?'on':''} ${k==='previa'?'tk-only-small':''}">${l}</button>`).join('')}</div>
+        <div style="min-width:0">
+        <div class="tabs">${tabs.map(([k,l])=>`<button data-tab="${k}" class="${k===tab?'on':''}">${l}</button>`).join('')}</div>
         <div id="tkPane"></div></div>
-        <aside class="tk-side" id="tkSide"></aside></div>
         <div class="tk-foot" id="tkFoot"></div>`;
       const pane=m.el.querySelector('#tkPane');
-      ({detalhes,briefing,conteudo,entrega,publicacao,previa,comentarios,historico})[tab](pane);
-      side();
+      ({detalhes,posts,midias,comentarios,historico})[tab](pane);
       footer(m.el.querySelector('#tkFoot'));
       PF.icons();
       m.el.querySelectorAll('[data-close]').forEach(b=>b.onclick=async()=>{if(dirty&&!await PF.confirm('Há alterações não salvas. Sair mesmo assim?',{ok:'Sair sem salvar',danger:true}))return;m.close();});
       m.el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=async()=>{if(dirty&&!await save(true))return;tab=b.dataset.tab;sessionStorage.setItem('pf-tk-tab',tab);await load();});
-      m.el.querySelectorAll('[data-f]').forEach(i=>{i.addEventListener('input',()=>{dirty=true;if(['caption','art_text','format','script'].includes(i.dataset.f))side();});i.addEventListener('change',()=>{if(i.dataset.f==='format')side();});});
+      m.el.querySelectorAll('[data-f]').forEach(i=>i.addEventListener('input',()=>{dirty=true;}));
     }
     const fld=(f,label,val,{type='text',ro=false,list=null,full=false,rows=null}={})=>`<label class="field ${full?'full':''}"><span>${label}</span>${
       ro?`<div class="tk-ro">${esc(list?(list.find(o=>o[0]===val)||['',val||'—'])[1]:val||'—')}</div>`
@@ -157,14 +157,15 @@
         ${String(t.category).startsWith('video')?`${fld('needs_capture','Precisa de captação?',String(t.needs_capture||0),{ro,list:[['0','Não'],['1','Sim']]})}
         ${fld('capture_id','Responsável pela captação',t.capture_id,{ro,list:[['','—'],...ps.map(x=>[x.id,x.name])]})}
         ${fld('editor_id','Responsável pela edição',t.editor_id,{ro,list:[['','—'],...ps.map(x=>[x.id,x.name])]})}`:''}
-        ${fld('format','Formato',t.format,{ro,list:Object.entries(FMT)})}
-        ${fld('channels','Canais',t.channels,{ro,list:Object.entries(CH)})}
         <label class="field"><span>Reunião de origem</span><div class="tk-ro">${D.meeting?esc(D.meeting.title)+' · '+D.meeting.date.split('-').reverse().join('/'):'—'}</div></label>
-      </div>${ro?'<p class="muted tiny" style="margin-top:8px">Só a Gestão edita estes campos.</p>':''}`;
+      </div>${ro?'<p class="muted tiny" style="margin-top:8px">Só a Gestão edita estes campos.</p>':''}
+      <h4 style="margin:20px 0 10px">Briefing da tarefa</h4><div id="tkBrief"></div>`;
+      briefing(p.querySelector('#tkBrief'));
     }
     function briefing(p){
       const t=T(),ed=C().editCopy;
       p.innerHTML=`<div class="stack">
+        ${String(t.category).startsWith('video')?`<div class="field"><span>Roteiro do vídeo</span>${ed?`<textarea class="input" data-f="script" style="min-height:140px" placeholder="Cenas, falas, tomadas e o que precisa ser captado">${esc(t.script||'')}</textarea>`:`<div class="tk-ro">${esc(t.script||'—')}</div>`}</div>`:''}
         <div class="field"><span>Direcionamento estratégico (Gestão)</span>${C().editBase?`<textarea class="input" data-f="strategy" style="min-height:90px">${esc(t.strategy)}</textarea>`:`<div class="tk-ro">${esc(t.strategy||'—')}</div>`}</div>
         <div class="field"><span>Complemento do briefing (Copy)</span>${ed?`<textarea class="input" data-f="copy_notes" style="min-height:80px" placeholder="Instruções extras, tom, o que evitar…">${esc(t.copy_notes)}</textarea>`:`<div class="tk-ro">${esc(t.copy_notes||'—')}</div>`}</div>
         <div class="field"><span>Referências (${D.refs.length})</span>
@@ -180,34 +181,88 @@
         p.querySelectorAll('[data-rmref]').forEach(b=>b.onclick=()=>act({action:'ref_del',ref_id:b.dataset.rmref},'Removida.'));
       }
     }
-    function conteudo(p){
-      const t=T(),ed=C().editCopy;
-      p.innerHTML=`<div class="stack">
-        ${String(t.category).startsWith('video')?`<div class="field"><span>Roteiro do vídeo</span>${ed?`<textarea class="input" data-f="script" style="min-height:140px" placeholder="Cenas, falas, tomadas e o que precisa ser captado">${esc(t.script||'')}</textarea>`:`<div class="tk-ro">${esc(t.script||'—')}</div>`}</div>`:''}
-        <div class="field"><span>Texto que vai na arte</span>${ed?`<textarea class="input" data-f="art_text" style="min-height:100px" placeholder="Título, frases e chamadas que o Design vai colocar na peça">${esc(t.art_text)}</textarea>`:`<div class="tk-ro">${esc(t.art_text||'—')}</div>`}</div>
-        <div class="field"><span>Legenda ${t.format==='stories'?'(opcional em Stories)':''}</span>${ed?`<textarea class="input" data-f="caption" maxlength="2200" style="min-height:140px" placeholder="Legenda do post, com hashtags">${esc(t.caption)}</textarea><small class="muted tiny" id="capN">${t.caption.length}/2200</small>`:`<div class="tk-ro">${esc(t.caption||'—')}</div>`}</div>
-      </div>${ed?'':'<p class="muted tiny" style="margin-top:8px">O Copy edita estes campos na etapa de Copy.</p>'}`;
-      const cap=p.querySelector('[data-f=caption]');if(cap)cap.oninput=()=>p.querySelector('#capN').textContent=cap.value.length+'/2200';
+    // ---------- Posts da tarefa (os "formulários" do eKyte) ----------
+    const loadPost=()=>window.PF.Post?Promise.resolve():new Promise(ok=>{const sc=document.createElement('script');sc.src='js/post.js';sc.onload=ok;sc.onerror=ok;document.head.appendChild(sc);});
+    const PUBL={failed:['Falhou','solid-red'],scheduled:['Agendado','blue'],published:['Publicado','green']};
+    const APRL={'':['Não enviado','gray'],aguardando:['Aguardando o cliente','yellow'],aprovado:['Aprovado','green'],ajustes:['Ajustes pedidos','orange'],reprovado:['Rejeitado (revisar)','solid-red'],cancelado:['Cancelado','gray']};
+    let pickPosts=new Set();
+    async function openPost(pid){
+      if(dirty&&!await save(true))return;
+      await loadPost();PF.Post.open(pid,{onChange:()=>{onChange&&onChange();load();}});
     }
-    function entrega(p){
-      const t=T(),vs=D.versions;
-      const cur=vs.find(v=>v.id===verSel)||vs[0];
-      p.innerHTML=`${vs.length?`<div class="tk-prev">
-          <div><div class="tk-frame ${t.format}">${media(cur.url,cur.kind)}</div>
-            <div class="tk-vers">${vs.map(v=>`<button data-ver="${v.id}" class="${v.id===cur.id?'on':''}">v${v.version}${v===vs[0]?' (atual)':''}</button>`).join('')}</div>
-            <p class="muted tiny" style="margin-top:6px">v${cur.version} por ${esc(cur.created_by)} em ${new Date(cur.created_at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${cur.note?' · '+esc(cur.note):''} · <a class="link" href="${esc(cur.url)}" target="_blank" rel="noopener" download>baixar</a></p></div>
-          <div class="stack"><div class="field"><span>Texto da arte</span><div class="tk-ro">${esc(t.art_text||'—')}</div></div><div class="field"><span>Legenda</span><div class="tk-ro">${esc(t.caption||'—')}</div></div></div>
-        </div>`:'<div class="empty"><i data-lucide="image"></i><div>Nenhuma entrega anexada ainda.</div></div>'}
-        ${C().addVersion?`<div class="card flat" style="margin-top:14px"><b class="small">Anexar ${vs.length?'nova versão (a anterior fica guardada)':'a entrega'}</b>
-          <div class="row wrap" style="margin-top:8px"><button class="btn btn-primary btn-sm" id="vUp"><i data-lucide="upload"></i>Enviar imagem ou vídeo</button><input type="file" id="vFile" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime" hidden>
-          <input class="input" id="vUrl" placeholder="ou colar link https://" style="flex:1;min-width:180px"><button class="btn btn-ghost btn-sm" id="vLink">Usar link</button>
-          <input class="input" id="vNote" placeholder="Observação (opcional)" style="width:180px"></div></div>`:''}`;
-      p.querySelectorAll('[data-ver]').forEach(b=>b.onclick=()=>{verSel=b.dataset.ver;entrega(p);PF.icons();side();});
-      if(C().addVersion){
-        const fi=p.querySelector('#vFile');p.querySelector('#vUp').onclick=()=>fi.click();
-        fi.onchange=async()=>{const f=fi.files[0];if(!f)return;PF.toast('Enviando a entrega…');try{const url=await PF.upload(f,'tarefa');await act({action:'version_add',url,kind:f.type.startsWith('video')?'video':'image',note:p.querySelector('#vNote').value},'Entrega anexada.');verSel=null;}catch(e){PF.toast(e.message,'err');}};
-        p.querySelector('#vLink').onclick=()=>act({action:'version_add',url:p.querySelector('#vUrl').value,kind:/\.(mp4|mov)(\?|$)/i.test(p.querySelector('#vUrl').value)?'video':'image',note:p.querySelector('#vNote').value},'Entrega anexada.');
-      }
+    function posts(p){
+      const t=T(),c=C(),list=D.posts;
+      const manager=c.editBase&&t.stage!=='aprovada',canSend=c.share;
+      pickPosts=new Set([...pickPosts].filter(id=>list.some(x=>x.id===id)));
+      const fmtB=f=>window.PF.Post?PF.Post.fmtBox(f,'sm'):`<span class="muted tiny">${esc(f)}</span>`;
+      if(!window.PF.Post){loadPost().then(()=>{if(tab==='posts')posts(p);});}
+      const quando=x=>x.publish_at?x.publish_at.slice(0,10).split('-').reverse().join('/')+(x.publish_at.length>10?' '+x.publish_at.slice(11,16):''):'—';
+      p.innerHTML=`<div class="row wrap" style="gap:8px;margin-bottom:12px">
+          ${manager?'<button class="btn btn-primary btn-sm" id="psNew"><i data-lucide="plus"></i>Novo post</button>':''}
+          ${canSend?`<button class="btn btn-ghost btn-sm" id="psSend" ${pickPosts.size?'':'disabled'}><i data-lucide="forward"></i>Enviar ${pickPosts.size||''} selecionado(s) ao cliente</button>`:''}
+          <span class="muted small" style="margin-left:auto">${list.filter(x=>x.approval==='aprovado').length} de ${list.filter(x=>x.approval!=='cancelado').length} aprovados</span></div>
+        <div class="table-wrap"><table class="tbl"><thead><tr>${canSend?'<th style="width:28px"></th>':''}<th>Post</th><th class="right"><i data-lucide="message-square" style="width:14px"></i></th><th>Veiculação</th><th>Aprovação</th><th>Publicação</th><th></th></tr></thead><tbody>
+        ${list.map(x=>`<tr style="${x.approval==='cancelado'?'opacity:.5':''}">
+          ${canSend?`<td><input type="checkbox" class="chk" data-pp="${x.id}" ${pickPosts.has(x.id)?'checked':''} ${!x.versions||['aprovado','cancelado'].includes(x.approval)?'disabled title="Precisa de arte e não pode estar aprovado"':''}></td>`:''}
+          <td><div class="row" style="gap:10px;cursor:pointer" data-op="${x.id}">${x.last_url?(x.last_kind==='video'?'<span class="thumb-ph" style="width:48px;height:56px"><i data-lucide="film"></i></span>':`<img src="${esc(x.last_url)}" alt="" style="width:48px;height:56px;object-fit:cover;border-radius:7px">`):fmtB(x.format)}
+            <div style="min-width:0"><b class="small link">${esc(x.title)}</b><div class="muted tiny">${esc((window.PF.Post&&PF.Post.FORMATS[x.format])||x.format)} · ${(x.channels||[]).length} canal(is)${x.paid?' · Meta Ads':''}</div>
+            ${(x.tags||[]).length?`<div class="row wrap" style="gap:4px;margin-top:3px">${x.tags.map(g=>`<span class="badge gray" style="font-size:10px">${esc(g)}</span>`).join('')}</div>`:''}</div></div></td>
+          <td class="right small">${x.comments||''}</td>
+          <td class="small">${quando(x)}</td>
+          <td>${PF.badge(...(APRL[x.approval]||APRL['']))}${x.approval_note&&['ajustes','reprovado'].includes(x.approval)?`<div class="tiny" style="color:var(--soft);max-width:220px;margin-top:3px">${esc(x.approval_note.slice(0,120))}</div>`:''}</td>
+          <td>${x.pub_status?PF.badge(...PUBL[x.pub_status]):Object.keys(x.pub_manual||{}).length?PF.badge('Publicado','green'):'<span class="muted small">Não publicado</span>'}</td>
+          <td class="right"><button class="icon-btn" data-pm="${x.id}" title="Ações do post"><i data-lucide="more-horizontal"></i></button></td></tr>`).join('')}</tbody></table></div>
+        <p class="muted tiny" style="margin-top:10px">Cada post tem o seu briefing, a sua criação (legenda, texto da imagem e arte), a sua aprovação e a sua publicação. A etapa (Copy, Design, Aprovação interna…) é da tarefa toda.</p>`;
+      PF.icons();
+      p.querySelectorAll('[data-op]').forEach(r=>r.onclick=()=>openPost(r.dataset.op));
+      p.querySelectorAll('[data-pp]').forEach(x=>x.onchange=()=>{x.checked?pickPosts.add(x.dataset.pp):pickPosts.delete(x.dataset.pp);posts(p);});
+      const nw=p.querySelector('#psNew');if(nw)nw.onclick=async()=>{try{const r=await PF.api('/api/tasks/posts',{method:'POST',body:{task_id:id}});onChange&&onChange();await load();openPost(r.id);}catch(e){PF.toast(e.message,'err');}};
+      const sd=p.querySelector('#psSend');if(sd)sd.onclick=()=>enviarPosts(list.filter(x=>pickPosts.has(x.id)));
+      p.querySelectorAll('[data-pm]').forEach(b=>b.onclick=e=>postMenu(e.currentTarget,list.find(x=>x.id===b.dataset.pm)));
+    }
+    async function enviarPosts(sel){
+      if(!sel.length)return PF.toast('Escolha os posts.','err');
+      if(!PF.Esteira)await new Promise((ok,bad)=>{const sc=document.createElement('script');sc.src='js/esteira.js';sc.onload=ok;sc.onerror=bad;document.head.appendChild(sc);});
+      const t=T();PF.Esteira.enviarCliente(sel.map(x=>({id:x.id,post:true,client_id:t.client_id,client_name:t.client_name,title:x.title,last_url:x.last_url,last_kind:x.last_kind})),{onDone:()=>{pickPosts.clear();onChange&&onChange();load();}});
+    }
+    // Menu "…" do post: editar, duplicar, enviar, publicar, marcar como rejeitado / aprovado / cancelado, excluir.
+    function postMenu(anchor,x){
+      document.querySelectorAll('.tk-pop').forEach(e=>e.remove());
+      const c=C(),rv=c.approveManual||c.adjust||c.share||PF.user.admin||(PF.user.areas||[]).includes('revisao')||c.editBase;
+      const decide=async(decision)=>{let comment='';
+        if(decision==='reprovar'){comment=await PF.prompt('Motivo da rejeição (o que precisa mudar):',{title:'Marcar como rejeitado',multiline:true,required:true,ok:'Confirmar'});if(comment===null||comment===undefined)return;}
+        if(decision==='cancelar'&&!await PF.confirm(`Cancelar o post "${x.title}"?`,{ok:'Cancelar post',danger:true}))return;
+        try{await PF.api('/api/tasks/posts',{method:'PATCH',body:{id:x.id,action:'decision',decision,comment}});PF.toast('Feito.','ok');onChange&&onChange();load();}catch(e){PF.toast(e.message,'err');}};
+      const raw=[['Editar post','pencil',()=>openPost(x.id)],
+        c.editBase&&t0().stage!=='aprovada'&&['Duplicar post','copy',async()=>{try{await PF.api('/api/tasks/posts',{method:'POST',body:{from:x.id}});PF.toast('Post duplicado.','ok');onChange&&onChange();load();}catch(e){PF.toast(e.message,'err');}}],
+        null,
+        c.share&&x.versions&&!['aprovado','cancelado'].includes(x.approval)&&['Enviar para aprovação','forward',()=>enviarPosts([x])],
+        ['Publicar','calendar-check',async()=>{await loadPost();PF.Post.open(x.id,{onChange:()=>{onChange&&onChange();load();}});}],
+        null,
+        rv&&x.approval!=='reprovado'&&['Marcar como rejeitado','circle-x',()=>decide('reprovar')],
+        rv&&x.approval!=='aprovado'&&['Marcar como aprovado','circle-check',()=>decide('aprovar')],
+        rv&&x.approval!=='cancelado'&&['Marcar como cancelado','ban',()=>decide('cancelar')],
+        rv&&x.approval==='cancelado'&&['Reabrir post','rotate-ccw',()=>decide('reabrir')],
+        c.editBase&&x.approval!=='aprovado'&&D.posts.length>1&&null,
+        c.editBase&&x.approval!=='aprovado'&&D.posts.length>1&&['Excluir post','trash-2',async()=>{if(!await PF.confirm(`Excluir o post "${x.title}"?`,{ok:'Excluir',danger:true}))return;try{await PF.api('/api/tasks/posts',{method:'DELETE',body:{id:x.id}});PF.toast('Post excluído.','ok');onChange&&onChange();load();}catch(e){PF.toast(e.message,'err');}}],
+      ];
+      const items=[];for(const v of raw){if(v===null){if(items.length&&items[items.length-1]!==null)items.push(null);}else if(v)items.push(v);}
+      if(items[items.length-1]===null)items.pop();
+      const el=document.createElement('div');el.className='tk-pop';
+      el.innerHTML=items.map((it,k)=>it?`<button data-k="${k}"><i data-lucide="${it[1]}"></i>${esc(it[0])}</button>`:'<hr>').join('').replace(/(<hr>)+$/,'');
+      document.body.appendChild(el);PF.icons();
+      const r=anchor.getBoundingClientRect();el.style.left=Math.max(8,r.right-el.offsetWidth)+'px';el.style.top=(r.bottom+el.offsetHeight+8>innerHeight?r.top-el.offsetHeight-4:r.bottom+4)+'px';
+      el.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{el.remove();items[+b.dataset.k][2]();});
+      setTimeout(()=>{const off=e=>{if(!el.contains(e.target)){el.remove();document.removeEventListener('mousedown',off);}};document.addEventListener('mousedown',off);},0);
+    }
+    const t0=()=>T();
+    // Mídias: todas as artes de todos os posts (e as versões anteriores).
+    function midias(p){
+      const byPost=Object.fromEntries(D.posts.map(x=>[x.id,x.title]));
+      p.innerHTML=D.versions.length?`<div class="tk-refs">${D.versions.map(v=>`<div class="tk-ref" style="width:150px">${v.kind==='video'?`<video src="${esc(v.url)}" muted style="height:110px"></video>`:`<img src="${esc(v.url)}" alt="" style="height:110px">`}
+          <a href="${esc(v.url)}" target="_blank" rel="noopener" title="${esc(byPost[v.post_id]||'')}">${esc(byPost[v.post_id]||'Post')} · v${v.version}</a></div>`).join('')}</div>
+        <p class="muted tiny" style="margin-top:10px">Para anexar ou trocar a arte, abra o post na aba Posts → Criação.</p>`
+        :'<div class="empty"><i data-lucide="image"></i><div>Nenhuma arte anexada ainda.<br><span class="tiny">O Design anexa a arte dentro de cada post (aba Posts → Criação).</span></div></div>';
     }
     function comentarios(p){
       const names=ps.map(x=>x.name);
@@ -222,95 +277,6 @@
         box.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const pos=ta.selectionStart,before=ta.value.slice(0,pos).replace(/@([\p{L} ]{0,20})$/u,'@'+b.dataset.n+' ');ta.value=before+ta.value.slice(pos);box.innerHTML='';ta.focus();});};
       p.querySelector('#cmtGo').onclick=async()=>{if(!ta.value.trim())return;await act({action:'comment',body:ta.value},'Comentário enviado.');};
     }
-    // ---------- prévia do post (lateral; em tela pequena, aba "Prévia") ----------
-    function previewItem(){
-      const t=T(),val=f=>{const el=m.el.querySelector('[data-f="'+f+'"]');return el?el.value:t[f];};
-      const v=D.versions.find(x=>x.id===verSel)||D.versions[0];
-      return {format:val('format'),category:val('category')||t.category,caption:val('caption'),art_text:val('art_text'),media:v?{url:v.url,kind:v.kind}:null};
-    }
-    function previewHtml(){
-      const t=T(),it=previewItem();
-      if(!net)net=t.channels==='facebook'?'facebook':'instagram';
-      const nets=t.channels==='ambos'&&!['stories','reels'].includes(it.format);
-      return `${nets?`<div class="tk-nets">${['instagram','facebook'].map(n=>`<button type="button" data-net="${n}" class="${net===n?'on':''}">${n==='instagram'?'Instagram':'Facebook'}</button>`).join('')}</div>`:''}
-        ${window.PFPrevia?PFPrevia.html(it,{net,profiles:D.profiles,client:t.client_name,key:'tk'}):'<span class="muted small">Carregando a prévia…</span>'}
-        <span class="muted tiny" style="text-align:center">Atualiza enquanto o Copy escreve e o Design anexa a arte.</span>`;
-    }
-    function bindPreview(box,redraw){
-      box.querySelectorAll('[data-net]').forEach(b=>b.onclick=()=>{net=b.dataset.net;redraw();});
-      if(window.PFPrevia)PFPrevia.bind(box);
-    }
-    function side(){
-      const box=m.el.querySelector('#tkSide');if(!box)return;
-      if(!window.PFPrevia){loadPrevia().then(side);return;}
-      box.innerHTML='<h4>Prévia do post</h4>'+previewHtml();bindPreview(box,side);
-    }
-    function previa(p){
-      const draw2=()=>{p.innerHTML='<div style="display:flex;flex-direction:column;align-items:center;gap:10px">'+previewHtml()+'</div>';bindPreview(p,draw2);};
-      if(!window.PFPrevia){loadPrevia().then(draw2);return;}draw2();
-    }
-    // ---------- Publicação: etapa final, só depois da aprovação (do cliente ou manual) ----------
-    const PUBST={queued:['Agendado','blue'],processing:['Publicando…','yellow'],publishing:['Publicando…','yellow'],published:['Publicado','green'],failed:['Falhou','solid-red'],unconfirmed:['Não confirmado','yellow'],cancelled:['Cancelado','gray']};
-    const canPublish=()=>PF.user.admin||(PF.user.areas||[]).includes('publicacoes');
-    function publicacao(p){
-      const t=T(),c=C(),campanha=['campanha','video_campanha'].includes(t.category);
-      if(t.stage!=='aprovada'){
-        p.innerHTML=`<div class="tk-lock"><i data-lucide="lock"></i><h3 style="margin:10px 0 4px">A publicação libera depois da aprovação</h3>
-          <p class="muted small" style="margin:0 auto;max-width:440px">Envie para o cliente aprovar pelo link ou, se já está combinado com ele, aprove manualmente. A prévia ao lado mostra como o post vai ficar.</p>
-          ${c.approveManual?`<button class="btn btn-ghost" id="pubApprove" style="margin-top:14px"><i data-lucide="badge-check"></i>Aprovar manualmente (sem o cliente)</button>`:''}</div>`;
-        const ap=p.querySelector('#pubApprove');if(ap)ap.onclick=approveManual;
-        return;
-      }
-      if(campanha){
-        p.innerHTML='<div class="tk-lock"><i data-lucide="megaphone"></i><h3 style="margin:10px 0 4px">Criativo aprovado</h3><p class="muted small" style="margin:0">Criativos de campanha não são publicados no perfil: o gestor de tráfego sobe no gerenciador de anúncios.</p></div>';
-        return;
-      }
-      const fdh=ms=>new Date(ms).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
-      const pubs=D.publications,active=pubs.some(x=>x.targets.some(g=>!['failed','cancelled','unconfirmed'].includes(g.status)));
-      const prof=D.profiles||{},v=D.versions[0];
-      const fmt0=t.format==='feed'?(v&&v.kind==='video'?'reels':'post'):t.format;
-      const nets0=t.channels==='ambos'?['instagram','facebook']:[t.channels];
-      p.innerHTML=`${pubs.map(x=>`<div class="tk-pub"><div class="row between wrap" style="gap:8px"><b class="small">${x.targets.some(g=>g.status==='published')?'Publicado':'Agendado'} para ${fdh(x.due_at)}</b>
-          ${x.targets.some(g=>g.status==='queued')&&canPublish()?`<button class="btn btn-ghost btn-sm" data-cancel="${x.id}"><i data-lucide="x"></i>Cancelar agendamento</button>`:''}</div>
-          <div class="row wrap" style="gap:8px;margin-top:8px">${x.targets.map(g=>`<span class="small">${g.network==='instagram'?'Instagram':'Facebook'}: ${PF.badge(...(PUBST[g.status]||[g.status,'gray']))}${g.permalink?` <a class="link tiny" href="${esc(g.permalink)}" target="_blank" rel="noopener">ver post</a>`:''}${g.error?`<div class="tiny" style="color:var(--pink)">${esc(g.error)}</div>`:''}</span>`).join('')}</div>
-          <div class="muted tiny" style="margin-top:6px">Por ${esc(x.created_by)} · ${fdh(x.created_at)}</div></div>`).join('')}
-        ${active?'<p class="muted small">Para mudar, cancele o agendamento acima e agende de novo.</p>'
-        :!canPublish()?'<div class="tk-lock"><p class="muted small" style="margin:0">Aprovado e pronto para publicar. Quem tem acesso a Publicações agenda por aqui.</p></div>'
-        :`<div class="card flat"><b>${pubs.length?'Agendar de novo':'Agendar ou publicar'}</b>
-          <div class="tk-grid" style="margin-top:10px">
-            <label class="field"><span>Formato</span><select class="select-in" id="pbFmt">${[['post','Post no feed'],['reels','Reels'],['stories','Stories']].map(([k,l])=>`<option value="${k}" ${k===fmt0?'selected':''}>${l}</option>`).join('')}</select></label>
-            <label class="field"><span>Data</span><input class="input" type="date" id="pbDate" value="${esc(t.publish_date&&t.publish_date>=new Date().toISOString().slice(0,10)?t.publish_date:new Date().toISOString().slice(0,10))}"></label>
-            <label class="field"><span>Horário</span><input class="input" type="time" id="pbTime" value="10:00"></label>
-            <div class="field full"><span>Onde publicar</span><div class="row wrap" style="gap:14px">${['instagram','facebook'].map(n=>prof[n]
-              ?`<label class="row small"><input type="checkbox" class="chk" data-pnet="${n}" ${nets0.includes(n)?'checked':''}>${n==='instagram'?'Instagram':'Facebook'} <span class="muted">· ${esc(prof[n].username?'@'+prof[n].username:prof[n].name)}</span></label>`
-              :`<span class="small muted">${n==='instagram'?'Instagram':'Facebook'}: não conectado · <a class="link" href="configuracoes.html" target="_blank">conectar</a></span>`).join('')}</div></div>
-            <div class="field full"><span>Legenda que vai no post</span><div class="tk-ro" style="max-height:120px;overflow:auto">${esc(t.caption||'—')}</div></div>
-          </div>
-          <div class="row wrap" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn btn-ghost" id="pbNow"><i data-lucide="send"></i>Publicar agora</button><button class="btn btn-primary" id="pbSched"><i data-lucide="calendar-clock"></i>Agendar</button></div>
-        </div>`}`;
-      p.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=async()=>{if(!await PF.confirm('Cancelar este agendamento?'))return;
-        try{await PF.api('/api/publications',{method:'DELETE',body:{id:b.dataset.cancel}});PF.toast('Agendamento cancelado.','ok');onChange&&onChange();load();}catch(e){PF.toast(e.message,'err');}});
-      const go=async mode=>{
-        const networks=[...p.querySelectorAll('[data-pnet]:checked')].map(x=>x.dataset.pnet);
-        if(!networks.length)return PF.toast('Escolha onde publicar (conecte as redes do cliente em Configurações).','err');
-        if(!v)return PF.toast('A tarefa não tem arte ou vídeo anexado.','err');
-        const dueAt=new Date(p.querySelector('#pbDate').value+'T'+(p.querySelector('#pbTime').value||'10:00')).getTime();
-        if(mode==='now'&&!await PF.confirm('Publicar agora no '+networks.map(n=>n==='instagram'?'Instagram':'Facebook').join(' e ')+'?'))return;
-        const btns=p.querySelectorAll('#pbNow,#pbSched');btns.forEach(b=>b.disabled=true);
-        try{
-          const dim=await mediaSize(v);
-          await PF.api('/api/publications',{method:'POST',body:{clientId:t.client_id,taskId:id,title:t.title,caption:t.caption,format:p.querySelector('#pbFmt').value,networks,mode,dueAt,
-            media:[{url:v.url,kind:v.kind,...dim}]}});
-          PF.toast(mode==='now'?'Enviado para publicação.':'Agendado.','ok');onChange&&onChange();load();
-        }catch(e){PF.toast(e.message,'err');btns.forEach(b=>b.disabled=false);}
-      };
-      const a=p.querySelector('#pbNow'),b=p.querySelector('#pbSched');if(a)a.onclick=()=>go('now');if(b)b.onclick=()=>go('schedule');
-    }
-    // Largura e altura da arte (a publicação ajusta o recorte ao formato).
-    function mediaSize(v){return new Promise(ok=>{
-      if(v.kind==='video'){const el=document.createElement('video');el.preload='metadata';el.onloadedmetadata=()=>ok({width:el.videoWidth,height:el.videoHeight});el.onerror=()=>ok({});el.src=v.url;}
-      else{const im=new Image();im.onload=()=>ok({width:im.naturalWidth,height:im.naturalHeight});im.onerror=()=>ok({});im.src=v.url;}
-      setTimeout(()=>ok({}),6000);});}
     async function approveManual(){
       const note=await PF.prompt('Aprovar sem o link do cliente. Quer registrar como foi combinado? (opcional)',{title:'Aprovar manualmente',value:'',ok:'Aprovar'});
       if(note===null||note===undefined)return;
@@ -321,43 +287,66 @@
         <div class="t"><b style="white-space:normal">${ACT[h.action]||h.action}${h.to_stage&&h.action!=='versao'?' → '+((STAGES.find(s=>s[0]===h.to_stage)||['',h.to_stage])[1]):''}${h.to_user?' ('+esc(h.to_user)+')':''}</b>
         <span>${esc(h.by_name)} · ${new Date(h.created_at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}</span>${h.reason?`<div class="small" style="margin-top:3px;color:var(--soft)">${esc(h.reason)}</div>`:''}</div></div>`).join('');
     }
+    // Rodapé: etapa atual com ‹ voltar e › avançar (como no eKyte). Clicar no nome da etapa mostra todas as etapas.
     function footer(f){
       const c=C(),t=T(),b=(id2,label,cls='btn-ghost',icon='')=>`<button class="btn ${cls}" id="${id2}">${icon?`<i data-lucide="${icon}"></i>`:''}${label}</button>`;
       const vid=String(t.category).startsWith('video');
-      f.innerHTML=[c.delete&&b('tkDel','Apagar','btn-ghost','trash-2'),
-        (c.editBase||c.editCopy)&&b('tkSave','Salvar','btn-ghost','save'),
-        c.sendCopy&&b('tkCopy','Enviar para o Copy','btn-primary','send'),
-        c.sendRevCopy&&b('tkRevCopy','Enviar para revisão da copy','btn-primary','send'),
-        c.adjust&&t.stage==='rev_copy'&&b('tkAdj','Devolver para o Copy','btn-outline','rotate-ccw'),
-        c.sendVideo&&b('tkVideo','Aprovar copy → Videomaker','btn-primary','check'),
-        c.sendDesign&&t.stage==='rev_copy'&&b('tkDesign','Aprovar copy → Design',vid?'btn-ghost':'btn-primary','check'),
-        c.sendDesign&&t.stage==='video'&&b('tkDesign','Enviar para o Design','btn-ghost','send'),
-        c.sendReview&&b('tkReview','Enviar para aprovação interna','btn-primary','send'),
-        c.adjust&&t.stage==='revisao'&&b('tkAdj','Reprovar / pedir ajuste','btn-outline','rotate-ccw'),
-        c.share&&b('tkShare',t.stage==='cliente'?'Reenviar ao cliente':'Aprovar e enviar ao cliente','btn-primary','send'),
-        c.clientResult&&b('tkRes','Registrar retorno do cliente','btn-ghost','message-square'),
-        c.approveManual&&b('tkManual','Aprovar sem o cliente','btn-ghost','badge-check'),
-        t.stage==='aprovada'&&!['campanha','video_campanha'].includes(t.category)&&tab!=='publicacao'&&b('tkPub',D.publications.length?'Ver publicação':'Agendar publicação','btn-primary','calendar-clock')].filter(Boolean).join('')||(t.stage==='aprovada'?'':'<span class="muted small">Você só pode acompanhar esta tarefa nesta etapa.</span>');
-      const on=(i,fn)=>{const e=f.querySelector('#'+i);if(e)e.onclick=fn;};
-      on('tkSave',()=>save());
-      on('tkManual',approveManual);
-      on('tkPub',async()=>{if(dirty&&!await save(true))return;tab='publicacao';sessionStorage.setItem('pf-tk-tab',tab);draw();});
+      const order=STAGES.filter(x=>x[0]!=='video'||vid),i=order.findIndex(x=>x[0]===t.stage);
+      const prev=order[i-1],next=order[i+1];
+      const canNext={gestao:c.sendCopy,copy:c.sendRevCopy,rev_copy:vid?c.sendVideo:c.sendDesign,video:c.sendDesign,design:c.sendReview,revisao:c.share,cliente:c.approveManual}[t.stage];
+      const canPrev=i>0&&(c.editBase||c.adjust||c.approveManual||{copy:c.sendRevCopy,rev_copy:c.sendDesign,video:c.sendDesign,design:c.sendReview,cliente:c.clientResult}[t.stage]);
+      const nextLabel=t.stage==='revisao'?'Enviar os posts para o cliente':t.stage==='cliente'?'Aprovar sem esperar o cliente':next?'Avançar para '+next[1]:'';
+      const fd=d=>d?d.split('-').reverse().join('/'):'—',late=t.due_date&&t.due_date<new Date().toISOString().slice(0,10)&&t.stage!=='aprovada';
+      f.innerHTML=`<div class="tk-nav">
+          <button class="tk-arrow" id="tkPrev" ${canPrev?'':'disabled'} title="${prev?'Voltar para '+prev[1]:''}"><i data-lucide="chevron-left"></i></button>
+          <button class="tk-stage" id="tkStage" title="Ver todas as etapas">${t.assignee_name?PF.avatar(t.assignee_name):'<span class="avatar" style="opacity:.4">?</span>'}
+            <span><small>Etapa ${i+1} de ${order.length}${t.assignee_name?' · '+esc(t.assignee_name.split(' ')[0]):''}</small><b>${esc(order[i]?order[i][1]:t.stage)}</b></span><i data-lucide="chevron-up" style="width:14px"></i></button>
+          <button class="tk-arrow" id="tkNext" ${canNext&&next?'':'disabled'} title="${esc(nextLabel)}"><i data-lucide="chevron-right"></i></button>
+          <span class="tk-due"><small>Executar até</small><b style="color:${late?'var(--pink)':'inherit'}">${fd(t.due_date)}</b></span>
+          ${t.publish_date?`<span class="tk-due"><small>Publicação prevista</small><b>${fd(t.publish_date)}</b></span>`:''}
+        </div>
+        ${[c.delete&&b('tkDel','Apagar','btn-ghost','trash-2'),
+          (c.editBase||c.editCopy)&&b('tkSave','Salvar','btn-ghost','save'),
+          c.clientResult&&b('tkRes','Registrar retorno do cliente','btn-ghost','message-square'),
+          t.stage==='revisao'&&c.approveManual&&b('tkManual','Aprovar sem o cliente','btn-ghost','badge-check'),
+          t.stage==='aprovada'&&!['campanha','video_campanha'].includes(t.category)&&tab!=='posts'&&b('tkPub','Publicar os posts','btn-primary','calendar-clock')].filter(Boolean).join('')}`;
+      const on=(i2,fn)=>{const e=f.querySelector('#'+i2);if(e)e.onclick=fn;};
+      on('tkSave',()=>save());on('tkManual',approveManual);
+      on('tkPub',async()=>{if(dirty&&!await save(true))return;tab='posts';sessionStorage.setItem('pf-tk-tab',tab);draw();});
       const send=async(to,label)=>{if(!await save(true))return;
-        const ppl=ps;const m2=PF.modal(`<div class="modal-head"><h3>Enviar para ${label}</h3><button class="icon-btn" data-close><i data-lucide="x"></i></button></div>
+        const ppl=ps;const m2=PF.modal(`<div class="modal-head"><h3>Avançar para ${label}</h3><button class="icon-btn" data-close><i data-lucide="x"></i></button></div>
           <form class="stack" id="f"><label class="field"><span>Quem recebe</span><select class="select-in" name="assignee_id"><option value="">Sugestão automática (equipe do cliente)</option>${ppl.map(x=>`<option value="${x.id}">${esc(x.name)}${x.role?' · '+esc(x.role):''}</option>`).join('')}</select></label>
-          <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-primary">Enviar</button></div></form>`);
+          <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-primary">Avançar</button></div></form>`);
         m2.el.querySelector('#f').onsubmit=async e=>{e.preventDefault();const ok=await act({action:'send',to,assignee_id:e.target.elements.assignee_id.value},`Tarefa enviada para ${label}.`);if(ok)m2.close();};};
-      on('tkCopy',()=>send('copy','o Copy'));on('tkRevCopy',()=>send('rev_copy','a revisão da copy'));on('tkVideo',()=>send('video','o Videomaker'));on('tkDesign',()=>send('design','o Design'));on('tkReview',()=>send('revisao','a aprovação interna'));
+      const shareClient=async()=>{if(!await save(true))return;
+        const ok=D.posts.filter(x=>x.versions&&!['aprovado','cancelado'].includes(x.approval));
+        if(!ok.length)return PF.toast('Nenhum post com arte para enviar (ou todos já aprovados).','err');
+        enviarPosts(pickPosts.size?ok.filter(x=>pickPosts.has(x.id)):ok);};
+      const avancar=()=>{if(!next||!canNext)return;
+        if(t.stage==='revisao')return shareClient();
+        if(t.stage==='cliente')return approveManual();
+        send(next[0],next[1]);};
+      // Voltar: escolhe a etapa (a anterior já vem marcada), quem recebe e o motivo.
+      const voltar=(alvo)=>{if(!canPrev)return;
+        const antes=order.slice(0,i);alvo=alvo||prev[0];
+        const m2=PF.modal(`<div class="modal-head"><h3>Voltar etapa</h3><button class="icon-btn" data-close><i data-lucide="x"></i></button></div>
+          <form class="stack" id="f"><label class="field"><span>Voltar para</span><select class="select-in" name="to">${antes.map(([k,l])=>`<option value="${k}" ${k===alvo?'selected':''}>${l}</option>`).join('')}</select></label>
+          <label class="field"><span>Quem recebe</span><select class="select-in" name="assignee_id"><option value="">Sugestão automática (equipe do cliente)</option>${ps.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>
+          <label class="field"><span>Motivo (obrigatório)</span><textarea class="input" name="reason" required minlength="3" placeholder="Ex.: ajustar o texto da arte do post 2"></textarea></label>
+          <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-primary">Voltar etapa</button></div></form>`);
+        m2.el.querySelector('#f').onsubmit=async e=>{e.preventDefault();const el=e.target.elements;
+          if(await act({action:'back',to:el.to.value,assignee_id:el.assignee_id.value,reason:el.reason.value},'Tarefa voltou de etapa.'))m2.close();};};
+      on('tkNext',avancar);on('tkPrev',()=>voltar());
+      on('tkStage',e=>{
+        document.querySelectorAll('.tk-pop').forEach(x=>x.remove());
+        const el=document.createElement('div');el.className='tk-pop';
+        el.innerHTML=order.map(([k,l],j)=>`<button data-j="${j}" ${j===i?'style="color:#fff;font-weight:700"':''}><i data-lucide="${j<i?'circle-check':j===i?'circle-dot':'circle'}" style="color:${j<i?'var(--green)':j===i?'var(--orange)':'var(--muted)'}"></i>${l}${j===i-1&&canPrev?' <span class="muted tiny">· voltar</span>':j===i+1&&canNext?' <span class="muted tiny">· avançar</span>':''}</button>`).join('');
+        document.body.appendChild(el);PF.icons();
+        const r=e.currentTarget.getBoundingClientRect();el.style.left=r.left+'px';el.style.top=Math.max(8,r.top-el.offsetHeight-6)+'px';
+        el.querySelectorAll('[data-j]').forEach(x=>x.onclick=()=>{el.remove();const j=+x.dataset.j;if(j<i)voltar(order[j][0]);else if(j===i+1)avancar();else if(j>i+1)PF.toast('Avance uma etapa por vez.','err');});
+        setTimeout(()=>{const off=ev=>{if(!el.contains(ev.target)){el.remove();document.removeEventListener('mousedown',off);}};document.addEventListener('mousedown',off);},0);
+      });
       on('tkDel',async()=>{if(!await PF.confirm('Apagar esta tarefa?'))return;try{await PF.api('/api/tasks',{method:'DELETE',body:{id}});PF.toast('Tarefa apagada.','ok');onChange&&onChange();m.close();}catch(e){PF.toast(e.message,'err');}});
-      on('tkAdj',()=>{const rc=t.stage==='rev_copy';const m2=PF.modal(`<div class="modal-head"><h3>${rc?'Devolver para o Copy':'Reprovar / pedir ajuste'}</h3><button class="icon-btn" data-close><i data-lucide="x"></i></button></div>
-          <form class="stack" id="f">${rc?'':`<div class="field"><span>Quem corrige?</span><div class="toggle" style="align-self:flex-start"><button type="button" data-tg="design" class="on">Arte (Design)</button>${vid?'<button type="button" data-tg="video">Vídeo (Videomaker)</button>':''}<button type="button" data-tg="copy">Texto / legenda (Copy)</button></div></div>`}
-          <label class="field"><span>Motivo (obrigatório)</span><textarea class="input" name="reason" required minlength="5" placeholder="Ex.: aumentar o logo e trocar a foto do fundo"></textarea></label>
-          <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-primary">Devolver</button></div></form>`);
-        let target=rc?'copy':'design';m2.el.querySelectorAll('[data-tg]').forEach(x=>x.onclick=()=>{target=x.dataset.tg;m2.el.querySelectorAll('[data-tg]').forEach(y=>y.classList.toggle('on',y===x));});
-        m2.el.querySelector('#f').onsubmit=async e=>{e.preventDefault();if(await act({action:'adjust',target,reason:e.target.elements.reason.value},'Tarefa devolvida para ajustes.'))m2.close();};});
-      on('tkShare',async()=>{if(!await save(true))return;const v=D.versions[0];if(!v)return PF.toast('Anexe a arte ou o vídeo antes.','err');
-        if(!PF.Esteira)await new Promise((ok,bad)=>{const sc=document.createElement('script');sc.src='js/esteira.js';sc.onload=ok;sc.onerror=bad;document.head.appendChild(sc);});
-        PF.Esteira.enviarCliente([{id,client_id:t.client_id,client_name:t.client_name,title:t.title,last_url:v.url,last_kind:v.kind}],{onDone:()=>{onChange&&onChange();load();}});});
       on('tkRes',()=>{const m2=PF.modal(`<div class="modal-head"><h3>Retorno do cliente</h3><button class="icon-btn" data-close><i data-lucide="x"></i></button></div>
           <form class="stack" id="f"><p class="muted small">Use quando o cliente respondeu por fora do link (WhatsApp, ligação).</p>
           <label class="field"><span>O que o cliente disse</span><textarea class="input" name="feedback"></textarea></label>
@@ -368,26 +357,71 @@
   }
 
   // ---------- nova tarefa (Gestão) ----------
+  // Com um MODELO de tarefa (Cadastros → Modelos de tarefa), os posts do mês já nascem criados: quantidade × semanas do mês.
   async function nova({client_id,meeting_id,meetings=[],line='',onDone}={}){
     const LINES={gestao:['social','video_organico'],trafego:['campanha','video_campanha'],projeto:['projeto']};
     const cats=Object.entries(CAT).filter(([k])=>!line||(LINES[line]||[]).includes(k));
-    const ps=await getPeople().catch(()=>[]);
-    const m=PF.modal(`<div class="modal-head"><div><h3>Nova tarefa</h3><p class="muted small">Fica no Briefing até você clicar em "Enviar para o Copy".</p></div><button class="icon-btn" data-close><i data-lucide="x"></i></button></div>
+    const [ps,T]=await Promise.all([getPeople().catch(()=>[]),PF.api('/api/modelos').catch(()=>({templates:[]}))]);
+    const tpls=T.templates.filter(x=>cats.some(([k])=>k===x.category));
+    const nextMonth=(()=>{const d=new Date();d.setMonth(d.getMonth()+1,1);return d.toISOString().slice(0,7);})();
+    const FMTS={feed:'Feed',carrossel_feed:'Carrossel feed',stories:'Story',carrossel_story:'Carrossel story',reels:'Reels',banner:'Banner',arte_grafica:'Arte gráfica',banner_site:'Banner de site'};
+    let tpl=tpls[0]||null,items=tpl?tpl.items.map(x=>({...x})):[],weeks=null,month=nextMonth,prev=null,titled=false;
+    const m=PF.modal(`<div class="modal-head"><div><h3>Nova tarefa</h3><p class="muted small">Fica no Briefing até você avançar para o Copy (seta › no rodapé).</p></div><button class="icon-btn" data-close><i data-lucide="x"></i></button></div>
       <form class="stack" id="f">
-        <label class="field"><span>Título *</span><input class="input" name="title" required minlength="3" placeholder="Ex.: Novembro Azul"></label>
-        <label class="field"><span>Descrição *</span><textarea class="input" name="description" placeholder="O que é o post/campanha"></textarea></label>
+        <div class="grid g2"><label class="field"><span>Modelo de tarefa</span><select class="select-in" name="template_id"><option value="">— sem modelo (1 post) —</option>${tpls.map(x=>`<option value="${x.id}" ${tpl&&x.id===tpl.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
+          <label class="field" id="fMes"><span>Mês do planejamento</span><input class="input" type="month" name="month" value="${month}"></label></div>
+        <div id="tplBox"></div>
+        <label class="field"><span>Título *</span><input class="input" name="title" required minlength="3" placeholder="Ex.: Planejamento mensal - Dezembro"></label>
+        <label class="field"><span>Descrição *</span><textarea class="input" name="description" placeholder="O que é a tarefa (tema do mês, campanha…)"></textarea></label>
         <label class="field"><span>Direcionamento estratégico</span><textarea class="input" name="strategy" placeholder="Objetivo, público, tom de voz, referências da reunião…"></textarea></label>
         <div class="grid g3"><label class="field"><span>Responsável</span><select class="select-in" name="responsible_id">${ps.map(x=>`<option value="${x.id}" ${x.id===PF.user.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
           <label class="field"><span>Prazo *</span><input class="input" type="date" name="due_date" required></label>
           <label class="field"><span>Categoria</span><select class="select-in" name="category">${cats.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label>
-          <label class="field"><span>Formato</span><select class="select-in" name="format">${Object.entries(FMT).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label>
+          <label class="field" id="fFmt"><span>Formato</span><select class="select-in" name="format">${Object.entries(FMT).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label>
           <label class="field"><span>Canais</span><select class="select-in" name="channels">${Object.entries(CH).map(([k,l])=>`<option value="${k}" ${k==='ambos'?'selected':''}>${l}</option>`).join('')}</select></label>
           <label class="field"><span>Reunião (opcional)</span><select class="select-in" name="meeting_id"><option value="">—</option>${meetings.map(x=>`<option value="${x.id}" ${x.id===meeting_id?'selected':''}>${esc(x.title)} · ${x.date.split('-').reverse().join('/')}</option>`).join('')}</select></label></div>
-        <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-primary">Salvar tarefa</button></div>
+        <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-primary" id="fGo">Salvar tarefa</button></div>
       </form>`,{side:true});
-    m.el.querySelector('#f').onsubmit=async e=>{e.preventDefault();
-      const body=Object.fromEntries(new FormData(e.target));if(!body.description.trim())return PF.toast('Escreva a descrição.','err');
-      try{const r=await PF.api('/api/tasks',{method:'POST',body:{client_id,line,...body}});m.close();PF.toast('Tarefa salva no Briefing.','ok');onDone&&onDone(r.id);open(r.id,{onChange:onDone});}catch(x){PF.toast(x.message,'err');}};
+    m.el.style.width='min(720px,100%)';
+    const F=m.el.querySelector('#f'),box=m.el.querySelector('#tplBox');
+    const fd=d=>d.slice(8,10)+'/'+d.slice(5,7);
+    async function preview(){
+      F.elements.month.closest('.field').hidden=!tpl;m.el.querySelector('#fFmt').hidden=!!tpl;
+      if(!tpl){box.innerHTML='';prev=null;m.el.querySelector('#fGo').textContent='Salvar tarefa';return;}
+      try{prev=await PF.api('/api/modelos?mes='+month+(weeks?'&weeks='+weeks:'')+'&items='+encodeURIComponent(JSON.stringify(items))+'&title='+encodeURIComponent(tpl.title||''));}catch(e){box.innerHTML=`<div class="tk-alert adj">${esc(e.message)}</div>`;return;}
+      weeks=prev.weeks;
+      if(!titled||!F.elements.title.value){F.elements.title.value=prev.title||'';titled=false;}
+      if(!F.elements.description.value&&tpl.description)F.elements.description.value=tpl.description;
+      F.elements.category.value=tpl.category;
+      const porSemana=Array.from({length:prev.weeks},(_,k)=>prev.posts.filter(x=>x.week===k+1));
+      box.innerHTML=`<div class="card flat" style="padding:14px">
+        <div class="row between wrap" style="gap:8px"><b>${PF.monthLabel(new Date(+month.slice(0,4),+month.slice(5)-1,1))}</b>
+          <span class="row" style="gap:6px"><span class="muted small">Semanas</span><button type="button" class="icon-btn" data-w="-1" aria-label="Menos uma semana"><i data-lucide="minus"></i></button><b>${prev.weeks}</b><button type="button" class="icon-btn" data-w="1" aria-label="Mais uma semana"><i data-lucide="plus"></i></button>
+          ${prev.weeks!==prev.defaultWeeks?`<button type="button" class="link tiny" data-w="0">voltar para ${prev.defaultWeeks}</button>`:''}</span></div>
+        <p class="muted tiny" style="margin:4px 0 10px">Semanas contadas pelas segundas-feiras do mês. Ajuste se este mês for diferente.</p>
+        ${items.map((it,k)=>`<div class="row wrap" style="gap:8px;margin-bottom:6px"><input class="input" data-il="${k}" value="${esc(it.label)}" style="width:110px">
+          <select class="select-in" data-if="${k}" style="width:150px">${Object.entries(FMTS).map(([f,l])=>`<option value="${f}" ${f===it.format?'selected':''}>${l}</option>`).join('')}</select>
+          <input class="input" type="number" min="0" max="31" data-iq="${k}" value="${it.qty}" style="width:70px">
+          <select class="select-in" data-iw="${k}" style="width:130px"><option value="semana" ${it.freq==='semana'?'selected':''}>por semana</option><option value="mes" ${it.freq==='mes'?'selected':''}>no mês</option></select>
+          <b class="small">= ${it.freq==='semana'?it.qty*prev.weeks:it.qty}</b></div>`).join('')}
+        <button type="button" class="link small" id="iAdd">+ outro tipo de post</button>
+        <div class="row wrap" style="gap:6px;margin-top:12px">${porSemana.map((w,k)=>`<div class="card flat" style="padding:8px 10px;flex:1;min-width:110px"><b class="tiny">Semana ${k+1}</b>${w.map(x=>`<div class="tiny muted">${fd(x.publish_at)} · ${esc(x.title)}</div>`).join('')||'<div class="tiny muted">—</div>'}</div>`).join('')}</div>
+        <p class="small" style="margin-top:10px"><b>${prev.posts.length} posts</b> vão ser criados nesta tarefa. Depois é só preencher cada um (e criar mais, se precisar).</p></div>`;
+      PF.icons();
+      m.el.querySelector('#fGo').textContent=`Criar tarefa com ${prev.posts.length} posts`;
+      box.querySelectorAll('[data-w]').forEach(x=>x.onclick=()=>{const n=+x.dataset.w;weeks=n?Math.max(1,Math.min(6,prev.weeks+n)):prev.defaultWeeks;preview();});
+      const upd=(sel,fn)=>box.querySelectorAll(sel).forEach(x=>x.onchange=()=>{fn(items[+Object.values(x.dataset)[0]],x.value);preview();});
+      upd('[data-il]',(it,v)=>it.label=v.trim()||'Post');upd('[data-if]',(it,v)=>it.format=v);upd('[data-iq]',(it,v)=>it.qty=Math.max(0,Math.min(31,+v||0)));upd('[data-iw]',(it,v)=>it.freq=v);
+      box.querySelector('#iAdd').onclick=()=>{items.push({label:'Story',format:'stories',qty:1,freq:'semana'});preview();};
+    }
+    F.elements.title.oninput=()=>{titled=true;};
+    F.elements.template_id.onchange=()=>{tpl=tpls.find(x=>x.id===F.elements.template_id.value)||null;items=tpl?tpl.items.map(x=>({...x})):[];weeks=null;titled=false;F.elements.title.value='';F.elements.description.value='';preview();};
+    F.elements.month.onchange=()=>{if(/^\d{4}-\d{2}$/.test(F.elements.month.value)){month=F.elements.month.value;weeks=null;preview();}};
+    preview();
+    F.onsubmit=async e=>{e.preventDefault();
+      const body=Object.fromEntries(new FormData(F));if(!body.description.trim())return PF.toast('Escreva a descrição.','err');
+      if(tpl){if(!prev||!prev.posts.length)return PF.toast('O modelo não gerou nenhum post: confira as quantidades.','err');Object.assign(body,{month,weeks,items:items.filter(x=>x.qty>0)});}else delete body.month;
+      try{const r=await PF.api('/api/tasks',{method:'POST',body:{client_id,line,...body}});m.close();PF.toast(tpl?`Tarefa criada com ${prev.posts.length} posts.`:'Tarefa salva no Briefing.','ok');onDone&&onDone(r.id);open(r.id,{onChange:onDone});}catch(x){PF.toast(x.message,'err');}};
   }
   PF.Tarefa={open,nova};
 })();

@@ -23,6 +23,29 @@
 </head>
 <body>
 <script>
+// Duas formas: Cadastros → Usuários (?cad=1, dentro de Cadastros) cadastra e edita a equipe;
+// Equipe → Meu usuário (sem ?cad) só mostra o próprio usuário e o que ele pode acessar.
+if(!PF.cadastro){
+  const content=PF.shell({title:'Meu usuário',subtitle:'Seus dados e o que você pode acessar no sistema. Para mudar, fale com quem cuida dos cadastros.',crumbs:[['Equipe'],['Meu usuário']],search:false});
+  (async()=>{
+    let D;try{D=await PF.api('/api/users?me=1');}catch(e){content.innerHTML=`<div class="card empty"><i data-lucide="triangle-alert"></i><div>${PF.esc(e.message)}</div></div>`;PF.icons();return;}
+    const u=D.me,name=k=>(D.areas.find(a=>a[0]===k)||[k,k])[1],all=u.admin||u.access==='Administrador';
+    content.innerHTML=`<div class="grid g2">
+      <div class="card"><div class="row" style="gap:14px">${PF.avatar(u.name,'md')}<div><h2 style="margin:0">${PF.esc(u.name)}</h2><p class="muted small" style="margin:2px 0 0">${PF.esc(u.email||'')}</p></div></div>
+        <div class="info" style="display:grid;grid-template-columns:140px 1fr;gap:10px 14px;font-size:13px;margin-top:18px">
+          <span class="muted">Cargo</span><b>${PF.esc(u.role||'—')}</b>
+          <span class="muted">Perfil de acesso</span><b>${PF.badge(u.access||'—',all?'orange':'blue')}</b>
+          <span class="muted">Carteiras</span><b>${PF.esc(u.squads||'—')}</b>
+          <span class="muted">Situação</span><b>${u.active?PF.badge('Ativo','green'):PF.badge('Desativado','gray')}</b>
+          <span class="muted">No sistema desde</span><b>${u.created_at?new Date(u.created_at).toLocaleDateString('pt-BR'):'—'}</b></div>
+        <div class="row wrap" style="gap:8px;margin-top:18px"><a class="btn btn-ghost btn-sm" href="trocar-senha.html"><i data-lucide="key-round"></i>Trocar minha senha</a>
+          ${D.canEdit?'<a class="btn btn-ghost btn-sm" href="cadastros.html#usuarios"><i data-lucide="user-cog"></i>Cadastro da equipe</a>':''}</div></div>
+      <div class="card"><div class="card-head"><div><h2>O que você pode acessar</h2><p>Início e Meu Variável aparecem para todos.</p></div></div>
+        ${all?'<p class="small">Todas as áreas do sistema.</p>':`<div class="row wrap" style="gap:6px">${D.areas.map(([k,l])=>u.areas.includes(k)?PF.badge(l,'green'):PF.badge(l,'gray')).join('')}</div>
+        <p class="muted tiny" style="margin-top:10px">Em verde, o que está liberado para você.</p>`}</div></div>`;
+    PF.icons();
+  })();
+}else{
 const content=PF.shell({title:'Usuários',subtitle:'Cadastro da equipe e o que cada pessoa pode acessar no sistema.',crumbs:[['Equipe'],['Usuários']],search:'Buscar pessoa...',
   actions:`<button class="btn btn-primary" id="newU"><i data-lucide="user-plus"></i>Novo usuário</button>`});
 let D={users:[],areas:[],profiles:{},mail:false,me:''},q='';
@@ -37,7 +60,7 @@ function render(){
   const list=D.users.filter(u=>!q||(u.name+' '+u.email+' '+u.role).toLowerCase().includes(q));
   const active=D.users.filter(u=>u.active);
   content.innerHTML=`
-  <section class="grid g4 mb">
+  <section class="grid g4 mb" ${PF.embed?'hidden':''}>
     ${PF.kpi({icon:'users',color:'orange',value:String(active.length),label:'Usuários ativos'})}
     ${PF.kpi({icon:'shield-check',color:'purple',value:String(active.filter(u=>u.access==='Administrador').length),label:'Administradores'})}
     ${PF.kpi({icon:'mail',color:'yellow',value:String(active.filter(u=>!u.has_password).length),label:'Aguardando criar senha'})}
@@ -109,6 +132,7 @@ function form(u){
 document.getElementById('newU').onclick=()=>form(null);
 document.getElementById('globalSearch').oninput=e=>{q=e.target.value.toLowerCase();render();};
 load();
+}
 </script>
 </body>
 </html>

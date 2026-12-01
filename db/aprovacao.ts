@@ -1,32 +1,16 @@
 import {database} from './raw';
-import {logTask} from './tarefas';
-import {taskApproved} from './ciclos';
+import {ensurePosts,postDecision} from './posts';
 
-/* Resposta do cliente a um conteúdo (pelo link do lote, da grade do mês ou do link individual).
-   aprovar  → Aprovada (vai para Publicações / subir na campanha)
-   ajustes  → volta para a Aprovação interna com o comentário do cliente
-   reprovar → volta para a Aprovação interna com o motivo (obrigatório)
-   Só responde se o conteúdo ainda está aguardando o cliente. */
+/* Resposta do cliente a uma TAREFA inteira (grade do mês e link individual antigo):
+   aplica a mesma resposta a todos os posts da tarefa que estão aguardando o cliente.
+   A resposta post a post fica em db/posts.ts (postDecision). */
 export async function clientDecision(taskId:string,decision:string,comment:string,origem:string):Promise<{ok:true}|{error:string;status:number}>{
-  const db=database(),now=Date.now();
-  comment=String(comment||'').trim().slice(0,2000);
-  if(decision==='aprovar'){
-    const r=await db.prepare("UPDATE tasks SET stage='aprovada',client_status='aprovada',client_feedback=?,updated_at=? WHERE id=? AND stage='cliente'").bind(comment,now,taskId).run();
-    if(!r.meta.changes)return {error:'Este conteúdo já foi respondido. Obrigado!',status:409};
-    await logTask(taskId,null,'aprovada',{from:'cliente',to:'aprovada',reason:comment||`Aprovado pelo cliente (${origem}).`});
-    await taskApproved(taskId);
-    return {ok:true};
-  }
-  if(decision==='ajustes'||decision==='reprovar'){
-    const reprova=decision==='reprovar';
-    if(comment.length<(reprova?5:3))return {error:reprova?'Conte o motivo e o que precisa mudar.':'Conte o que você gostaria de ajustar.',status:400};
-    const st=reprova?'reprovada':'ajustes';
-    const r=await db.prepare("UPDATE tasks SET stage='revisao',client_status=?,client_feedback=?,updated_at=? WHERE id=? AND stage='cliente'").bind(st,comment,now,taskId).run();
-    if(!r.meta.changes)return {error:'Este conteúdo já foi respondido. Obrigado!',status:409};
-    await logTask(taskId,null,reprova?'cliente_reprovou':'cliente_ajustes',{from:'cliente',to:'revisao',reason:comment});
-    return {ok:true};
-  }
-  return {error:'Escolha aprovar, pedir ajuste ou reprovar.',status:400};
+  await ensurePosts(taskId);
+  const posts=(await database().prepare("SELECT id FROM task_posts WHERE task_id=? AND approval='aguardando' ORDER BY position").bind(taskId).all()).results as any[];
+  if(!posts.length)return {error:'Este conteúdo já foi respondido. Obrigado!',status:409};
+  let last:any={ok:true};
+  for(const p of posts){last=await postDecision(p.id,decision,comment,origem,null);if('error' in last)return last;}
+  return last;
 }
 
 // Nome, @ e foto do perfil do cliente (das contas conectadas), para a prévia do post parecer o Instagram/Facebook dele.

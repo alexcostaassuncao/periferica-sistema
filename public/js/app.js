@@ -3,6 +3,13 @@
    Cada página chama PF.shell({...}) e depois preenche #content.
    ========================================================= */
 (function(){
+  // Tema claro/escuro do sistema (salvo neste navegador). Vale para todas as telas que usam o menu.
+  const THEME_KEY='pf-tema';
+  const getTheme=()=>{try{return localStorage.getItem(THEME_KEY)||'dark';}catch{return 'dark';}};
+  const applyTheme=t=>{if(t==='light')document.documentElement.setAttribute('data-theme','light');else document.documentElement.removeAttribute('data-theme');};
+  applyTheme(getTheme());
+  // Outras abas/telas embutidas acompanham a troca na hora.
+  window.addEventListener('storage',e=>{if(e.key===THEME_KEY){applyTheme(e.newValue);const b=document.getElementById('themeBtn');if(b){b.innerHTML='<i data-lucide="'+(e.newValue==='light'?'moon':'sun')+'"></i>';window.lucide&&lucide.createIcons();}}});
   const MENU=[
     {href:'inicio.html',icon:'home',label:'Início'},
     {group:'Clientes',icon:'users',items:[
@@ -23,20 +30,21 @@
       {area:'financeiro',href:'financeiro.html#cancelamentos',icon:'folder-x',label:'Cancelamentos'},
       {area:'financeiro',href:'financeiro.html#squads',icon:'chart-column',label:'Rentabilidade por squad'},
     ]},
+    // Fora de Cadastros é só CONSULTA: aqui a pessoa vê o próprio usuário e o que pode acessar.
     {group:'Equipe',icon:'users-round',items:[
-      {area:'equipe',href:'equipe.html',icon:'user-cog',label:'Usuários'},
+      {href:'equipe.html',icon:'user-round',label:'Meu usuário'},
       {href:'variavel.html',icon:'chart-column-increasing',label:'Meu Variável'},
     ]},
     {area:'agenda',href:'agenda.html',icon:'calendar-days',label:'Agenda'},
-    // Cadastros do sistema (vai crescendo aos poucos). "ref" = atalho para uma tela que mora em outro grupo.
+    // Cadastros: tudo que é CADASTRO (criar, editar, excluir) fica aqui. As outras abas são para trabalhar e consultar.
     {group:'Cadastros',icon:'database',items:[
       {href:'cadastros.html',icon:'layout-list',label:'Todos os cadastros'},
+      {area:'equipe',href:'cadastros.html#usuarios',icon:'user-cog',label:'Usuários'},
+      {area:'clientes',href:'cadastros.html#clientes',icon:'contact',label:'Clientes'},
       {area:'comercial',href:'cadastros.html#produtos',icon:'package',label:'Produtos e serviços'},
-      {area:'clientes',href:'clientes.html',icon:'contact',label:'Clientes',ref:true},
-      {area:'contratos',href:'contratos.html',icon:'file-signature',label:'Contratos',ref:true},
-      {area:'equipe',href:'equipe.html',icon:'user-cog',label:'Usuários',ref:true},
+      {area:'contratos',href:'cadastros.html#contratos',icon:'file-signature',label:'Modelos de contrato'},
+      {area:['gestao','trafego'],href:'cadastros.html#modelos',icon:'layout-template',label:'Modelos de tarefa'},
       {href:'cadastros.html#variavel',icon:'badge-dollar-sign',label:'Variável (metas e valores)'},
-      {href:'cadastros.html#ponto',icon:'clock',label:'Relógio ponto'},
     ]},
     {group:'Configurações',icon:'settings',items:[
       {area:'configuracoes',href:'configuracoes.html',icon:'share-2',label:'Redes sociais'},
@@ -55,10 +63,10 @@
   function nav(areas){
     return MENU.map(m=>m.group?{...m,items:m.items.filter(i=>allowed(i,areas))}:m).filter(m=>m.group?m.items.length:allowed(m,areas)).map(m=>{
       if(!m.group)return `<a href="${m.href}" class="${m.href===page?'active':''}"><i data-lucide="${m.icon}"></i>${m.label}</a>`;
-      const open=m.items.some(i=>!i.ref&&i.href.split('#')[0]===page);
+      const open=m.items.some(i=>i.href.split('#')[0]===page);
       return `<div class="group ${open?'open':''}">
         <button class="grp" type="button"><i data-lucide="${m.icon}"></i>${m.group}<i data-lucide="chevron-down" class="chev"></i></button>
-        <div class="sub">${m.items.map(i=>`<a href="${i.href}" class="${i.href===page?'active':''}"><i data-lucide="${i.icon}"></i>${i.label}</a>`).join('')}</div>
+        <div class="sub">${m.items.map(i=>`<a href="${i.href}" class="${i.href===page+location.hash||(i.href===page&&!location.hash)?'active':''}"><i data-lucide="${i.icon}"></i>${i.label}</a>`).join('')}</div>
       </div>`;
     }).join('');
   }
@@ -68,6 +76,18 @@
   function bindNav(){document.querySelectorAll('#sidebar .grp').forEach(b=>b.onclick=()=>b.parentElement.classList.toggle('open'));}
 
   // Monta menu lateral + topo. opts: {title, subtitle, crumbs:[[label,href]], search, actions(html)}
+  // ?embed=1: a tela abre DENTRO de Cadastros (sem menu e sem topo). ?cad=1: modo cadastro (pode editar).
+  const QS=new URLSearchParams(location.search);
+  PF.embed=QS.has('embed');PF.cadastro=QS.has('cad');
+  if(PF.embed){
+    document.documentElement.classList.add('pf-embed');
+    const st=document.createElement('style');st.textContent='.pf-embed .app{display:block}.pf-embed .sidebar,.pf-embed .scrim,.pf-embed .menu-btn,.pf-embed .page-title,.pf-embed .bell,.pf-embed .theme-btn{display:none!important}.pf-embed .main{padding:4px 2px 30px}.pf-embed .topbar{margin-bottom:14px;justify-content:flex-end}.pf-embed .topbar:not(:has(.top-right>*:not(.bell))){display:none}';
+    document.head.appendChild(st);
+    // Links entre telas continuam dentro de Cadastros.
+    document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(!a||a.target)return;
+      const u=new URL(a.getAttribute('href'),location.href);if(u.origin!==location.origin||!u.pathname.endsWith('.html')||u.searchParams.has('embed'))return;
+      u.searchParams.set('embed','1');if(PF.cadastro)u.searchParams.set('cad','1');a.href=u.pathname.split('/').pop()+u.search+u.hash;},true);
+  }
   PF.shell=function(opts={}){
     document.title='Periférica · '+(opts.title||'');
     const body=document.body;
@@ -93,6 +113,7 @@
           <div class="top-right">
             ${opts.actions||''}
             ${opts.search===false?'':`<label class="search"><i data-lucide="search"></i><input id="globalSearch" placeholder="${esc(opts.search||'Buscar clientes, tarefas, campanhas...')}"></label>`}
+            <button class="theme-btn" id="themeBtn" type="button"></button>
             <button class="bell" id="bell" aria-label="Avisos" title="Avisos"><i data-lucide="bell"></i><span class="bell-n" id="bellN" hidden></span></button>
           </div>
         </header>
@@ -103,6 +124,11 @@
     document.getElementById('menuBtn').onclick=()=>{sb.classList.add('open');scrim.classList.add('show');};
     scrim.onclick=()=>{sb.classList.remove('open');scrim.classList.remove('show');};
     bindNav();
+    const tb=document.getElementById('themeBtn');
+    const paintTheme=()=>{const light=getTheme()==='light';tb.innerHTML=`<i data-lucide="${light?'moon':'sun'}"></i>`;tb.title=light?'Usar tema escuro':'Usar tema claro';tb.setAttribute('aria-label',tb.title);PF.icons();};
+    tb.onclick=()=>{const t=getTheme()==='light'?'dark':'light';try{localStorage.setItem(THEME_KEY,t);}catch{}applyTheme(t);paintTheme();
+      document.querySelectorAll('iframe').forEach(f=>{try{f.contentDocument&&(t==='light'?f.contentDocument.documentElement.setAttribute('data-theme','light'):f.contentDocument.documentElement.removeAttribute('data-theme'));}catch{}});};
+    paintTheme();
     if(new URLSearchParams(location.search).has('sem-acesso'))setTimeout(()=>PF.toast('Você não tem acesso a essa área. Fale com a direção.','err'),300);
     document.getElementById('userBtn').onclick=async()=>{
       if(!await PF.confirm('Sair do sistema?'))return;
@@ -125,7 +151,7 @@
       document.getElementById('meAvatar').textContent=initials(u.name);
       document.dispatchEvent(new CustomEvent('pf:me',{detail:PF.user}));
       // Modo desenvolvedor: só para Administrador e Desenvolvedor.
-      if(u.admin||u.access==='Desenvolvedor'){const s=document.createElement('script');s.src='js/devmode.js?v=1';document.body.appendChild(s);}
+      if(!PF.embed&&(u.admin||u.access==='Desenvolvedor')){const s=document.createElement('script');s.src='js/devmode.js?v=1';document.body.appendChild(s);}
       PF.loadAvisos();
     }catch{}
   };

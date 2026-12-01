@@ -33,6 +33,9 @@
   .plat{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;flex:none}
   .plat .lucide{width:18px}
   @media (max-width:1100px){.detail{grid-template-columns:1fr}.squads{grid-template-columns:1fr}}
+  /* Fora de Cadastros a ficha é só consulta: some o que edita. */
+  .ficha-ro #edit,.ficha-ro #addV,.ficha-ro #addEv,.ficha-ro #addDoc,.ficha-ro #entEd,.ficha-ro [data-del],.ficha-ro [data-ed],.ficha-ro [data-rm]{display:none!important}
+  .ficha-ro select{pointer-events:none;opacity:.75}
 </style>
 </head>
 <body>
@@ -41,8 +44,11 @@ const id=new URLSearchParams(location.search).get('id');
 let clients=[],tab='all',view='list',filters={status:''},q='';
 const STATUS={ativo:['Ativo','green'],inativo:['Inativo','gray'],pausado:['Pausado','yellow']};
 
+// Menu Clientes: rascunho do Comercial (o básico para começar a trabalhar) e consulta.
+// Cadastros → Clientes (?cad=1): o cadastro completo e oficial, onde se edita a ficha.
+const CAD=PF.cadastro;
 const content=PF.shell(id?{title:'Cliente',crumbs:[['Clientes','clientes.html'],['…']],search:false}:
-  {title:'Clientes',subtitle:'Todos os clientes da Periférica.',crumbs:[['Clientes'],['Clientes']],search:'Buscar cliente, CNPJ ou responsável...',
+  {title:'Clientes',subtitle:CAD?'Cadastro completo dos clientes: dados, equipe, serviços, documentos e cofre.':'Rascunho do Comercial: o básico para começar a trabalhar com o cliente. O cadastro completo fica em Cadastros → Clientes.',crumbs:[['Clientes'],['Clientes']],search:'Buscar cliente, CNPJ ou responsável...',
    actions:`<button class="btn btn-primary" id="addC"><i data-lucide="plus"></i>Adicionar cliente</button>`});
 
 async function load(){
@@ -74,7 +80,7 @@ function renderList(){
         <td>${new Date(c.created_at).toLocaleDateString('pt-BR')}</td>
         <td class="right"><a class="icon-btn" href="clientes.html?id=${c.id}" aria-label="Abrir"><i data-lucide="chevron-right"></i></a></td></tr>`).join('')}
     </tbody></table></div>`:
-    `<p class="muted small" style="margin:6px 0 12px">Arraste um cliente para mover entre os squads.</p><div class="squads">${['C1','C2','C3'].map(s=>{const it=clients.filter(c=>c.squad===s);return `<div class="col" data-col="${s}"><div class="col-head">${s}<small><span class="n">${it.length}</span> clientes</small></div>
+    `<p class="muted small" style="margin:6px 0 12px">${CAD?'Arraste um cliente para mover entre os squads.':'Para mudar a carteira, use Cadastros → Clientes.'}</p><div class="squads">${['C1','C2','C3'].map(s=>{const it=clients.filter(c=>c.squad===s);return `<div class="col" data-col="${s}"><div class="col-head">${s}<small><span class="n">${it.length}</span> clientes</small></div>
       ${it.map(c=>`<div class="kcard" data-id="${c.id}">${PF.chip(c.name)}<div><b>${PF.esc(c.name)}</b><small>${PF.esc(services(c)[0]||c.segment||'')}</small></div><i data-lucide="grip-vertical" class="grip"></i></div>`).join('')}</div>`;}).join('')}</div>
       ${clients.some(c=>!c.squad)?`<p class="muted small" style="margin-top:10px">Sem squad: ${clients.filter(c=>!c.squad).map(c=>PF.esc(c.name)).join(', ')}</p>`:''}`}
   </div>`;
@@ -82,7 +88,7 @@ function renderList(){
   const st=content.querySelector('#fStatus');st.value=filters.status;st.onchange=()=>{filters.status=st.value;renderList();};
   content.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;renderList();});
   content.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;renderList();});
-  if(view==='squad'&&clients.length)PF.kanban(content.querySelector('.squads'),async(cid,squad)=>{
+  if(CAD&&view==='squad'&&clients.length)PF.kanban(content.querySelector('.squads'),async(cid,squad)=>{
     try{await PF.api('/api/clients',{method:'PATCH',body:{id:cid,squad}});clients.find(c=>c.id===cid).squad=squad;PF.toast('Cliente movido para o '+squad+'.','ok');}
     catch(e){PF.toast(e.message,'err');load();}
   });
@@ -112,7 +118,11 @@ if(!id){
   document.getElementById('addC').onclick=()=>editClient(null);
   document.getElementById('globalSearch').oninput=e=>{q=e.target.value.toLowerCase();renderList();};
 }
-if(id)PF.clienteFicha(content,id);else load();
+if(id){
+  if(!CAD){content.classList.add('ficha-ro');
+    content.insertAdjacentHTML('beforebegin',`<div class="note mb"><i data-lucide="info"></i><div>Ficha só para consulta. Para completar ou mudar o cadastro do cliente, use <a class="link" href="cadastros.html#clientes/${encodeURIComponent(id)}">Cadastros → Clientes</a>.</div></div>`);PF.icons();}
+  PF.clienteFicha(content,id);
+}else load();
 </script>
 </body>
 </html>

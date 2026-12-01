@@ -30,6 +30,13 @@ Depois é só entrar em ${siteOrigin} com o seu email: ${email}`});
 }
 
 export async function GET(req:Request){
+  // ?me=1: o próprio usuário (Equipe → Meu usuário), para qualquer pessoa logada. Só consulta.
+  if(new URL(req.url).searchParams.get('me')){
+    const u=currentUser(req);if(!u)return json({error:'Sem sessão.'},401);
+    const r:any=await database().prepare('SELECT id,name,email,role,access,areas,squads,active,created_at FROM users WHERE id=?').bind(u.id).first();
+    const me=r?{...r,areas:JSON.parse(r.areas||'[]'),active:!!r.active}:{id:u.id,name:u.name,email:(u as any).email||'',role:'',access:u.access||'Administrador',areas:u.areas,squads:(u.squads||[]).join(', '),active:true};
+    return json({me:{...me,admin:u.admin},areas:AREAS,canEdit:canAccess(req,'equipe')});
+  }
   if(!canAccess(req,'equipe'))return denied();
   const rows=(await database().prepare('SELECT id,name,email,role,access,areas,squads,active,created_at,password_hash IS NOT NULL AS has_password FROM users ORDER BY active DESC,name').all()).results as any[];
   const users=rows.map(r=>({...r,areas:JSON.parse(r.areas||'[]'),active:!!r.active,has_password:!!r.has_password}));
